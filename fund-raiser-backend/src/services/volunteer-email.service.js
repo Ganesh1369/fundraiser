@@ -43,7 +43,7 @@ const availability = (volunteer) => {
 
 /** Deep link an internal recipient straight to the volunteer's admin record. */
 const adminLink = (volunteerRowId) => {
-    const base = (process.env.FRONTEND_URL || 'http://localhost:4200').split(',')[0].trim();
+    const base = process.env.APP_URL || 'http://localhost:4200';
     return `${base}/admin/volunteers/${volunteerRowId}`;
 };
 

@@ -139,7 +139,7 @@ const formatDateTime = (value) => new Date(value).toLocaleString('en-IN', {
 
 /** Deep link an internal recipient straight to the enquiry's admin record. */
 const adminLink = (enquiryId) => {
-    const base = (process.env.FRONTEND_URL || 'http://localhost:4200').split(',')[0].trim();
+    const base = process.env.APP_URL || 'http://localhost:4200';
     return `${base}/admin/csr-enquiries/${enquiryId}`;
 };
 
