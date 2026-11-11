@@ -49,6 +49,7 @@ import { CsrEnquiryAdminService, CsrStatus } from '../../../services/csr-enquiry
                                 <div><dt>Email</dt><dd><a [href]="'mailto:' + e.email">{{ e.email }}</a></dd></div>
                                 <div><dt>Phone</dt><dd><a [href]="'tel:' + e.phone">{{ e.phone }}</a></dd></div>
                                 <div><dt>Indicated budget</dt><dd>{{ e.budget ? money(e.budget) : '—' }}</dd></div>
+                                <div><dt>Programme</dt><dd>{{ e.programme || '—' }}</dd></div>
                                 <div><dt>Area of interest</dt><dd>{{ e.area_of_interest || '—' }}</dd></div>
                                 <div><dt>Location</dt><dd>{{ e.location || '—' }}</dd></div>
                             </dl>

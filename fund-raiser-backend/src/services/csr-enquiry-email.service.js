@@ -98,6 +98,7 @@ const DETAIL_LABELS = {
     email: 'Email',
     phone: 'Phone',
     budget: 'Budget',
+    programme: 'Programme',
     areaOfInterest: 'Area of interest',
     projectName: 'Preferred programme',
     location: 'Location',
@@ -153,6 +154,7 @@ const valuesFor = (enquiry, extra = {}) => ({
     phone: enquiry.phone,
     // Optional on the form: a blank budget renders as "—", not "₹0".
     budget: enquiry.budget == null ? '' : formatCurrency(enquiry.budget),
+    programme: enquiry.programme || '',
     areaOfInterest: enquiry.area_of_interest,
     projectName: enquiry.project_name || '',
     location: enquiry.location || '',

@@ -186,6 +186,7 @@ import { CSR_CONTRIBUTION_AREA_TITLES } from '../../../shared/csr-contribution-a
                             <th (click)="sort('company_name')">Company</th>
                             <th>Contact</th>
                             <th class="num" (click)="sort('budget')">Budget</th>
+                            <th>Programme</th>
                             <th>Area</th>
                             <th>Project</th>
                             <th (click)="sort('status')">Status</th>
@@ -203,6 +204,7 @@ import { CSR_CONTRIBUTION_AREA_TITLES } from '../../../shared/csr-contribution-a
                                 <span class="sub">{{ e.designation }}</span>
                             </td>
                             <td class="num">{{ money(e.budget) }}</td>
+                            <td>{{ e.programme || '—' }}</td>
                             <td>{{ e.area_of_interest }}</td>
                             <td>{{ e.project_name || '—' }}</td>
                             <td><span class="badge">{{ e.status_label }}</span></td>
@@ -215,12 +217,12 @@ import { CSR_CONTRIBUTION_AREA_TITLES } from '../../../shared/csr-contribution-a
                             <td class="sub">{{ e.created_at | date:'d MMM y' }}</td>
                         </tr>
                         <tr *ngIf="!enquiries.length">
-                            <td colspan="10" class="empty-cell">No enquiries match these filters.</td>
+                            <td colspan="11" class="empty-cell">No enquiries match these filters.</td>
                         </tr>
                     </tbody>
                     <tfoot>
                         <tr>
-                            <td colspan="10" class="add-cell">
+                            <td colspan="11" class="add-cell">
                                 <button type="button" class="add-row" (click)="openEnquiry()">
                                     <lucide-icon name="plus" class="w-4 h-4"></lucide-icon>
                                     Add enquiry
