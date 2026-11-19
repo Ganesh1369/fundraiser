@@ -48,6 +48,9 @@ const str = (v) => (typeof v === 'string' ? v.trim() : '');
  * Field-level validation mirroring the inline errors the form shows. Returns a
  * { field: message } map so the frontend can attach each message to its own input.
  */
+/** The website's programme pages that carry the CSR form (/roots, /zoo, /skilling). */
+const PROGRAMMES = ['Roots', 'Zoo', 'Skilling'];
+
 const validate = (body) => {
     const errors = {};
 
@@ -57,6 +60,7 @@ const validate = (body) => {
     const email = str(body.email).toLowerCase();
     const phone = str(body.phone);
     const area = str(body.areaOfInterest);
+    const programme = str(body.programme);
     const location = str(body.location);
     const message = str(body.message);
 
@@ -86,6 +90,8 @@ const validate = (body) => {
     }
 
     if (area.length > 150) errors.areaOfInterest = 'Area of interest is too long.';
+    // Set by the page the form sits on (the website's programme pages), never typed.
+    if (programme && !PROGRAMMES.includes(programme)) errors.programme = 'Unknown programme.';
 
     if (location.length > 200) errors.location = 'Location is too long.';
     if (message.length > 2000) errors.message = 'Message is too long (2000 characters max).';
@@ -100,6 +106,7 @@ const validate = (body) => {
             phone,
             budget,
             area_of_interest: area || null,
+            programme: programme || null,
             preferred_project_id: str(body.preferredProjectId) || null,
             location: location || null,
             message: message || null,
@@ -164,12 +171,12 @@ const create = async (body, meta = {}) => {
         await conn.query(
             `INSERT INTO csr_enquiries
                 (csr_id, company_name, contact_person, designation, email, phone, budget,
-                 area_of_interest, preferred_project_id, location, message, source_ip, user_agent,
+                 area_of_interest, programme, preferred_project_id, location, message, source_ip, user_agent,
                  submitted_via)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
             [
                 csrId, clean.company_name, clean.contact_person, clean.designation,
-                clean.email, clean.phone, clean.budget, clean.area_of_interest,
+                clean.email, clean.phone, clean.budget, clean.area_of_interest, clean.programme,
                 clean.preferred_project_id, clean.location, clean.message,
                 meta.ip || null, (meta.userAgent || '').slice(0, 255) || null,
                 viaAdmin ? 'ice' : 'self',

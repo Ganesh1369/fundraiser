@@ -89,6 +89,7 @@ const buildFilters = (q = {}) => {
     }
     if (q.projectId) { where.push('e.preferred_project_id = ?'); params.push(q.projectId); }
     if (q.area) { where.push('e.area_of_interest = ?'); params.push(q.area); }
+    if (q.programme) { where.push('e.programme = ?'); params.push(q.programme); }
 
     if (q.budgetMin) { where.push('e.budget >= ?'); params.push(Number(q.budgetMin)); }
     if (q.budgetMax) { where.push('e.budget <= ?'); params.push(Number(q.budgetMax)); }
@@ -118,7 +119,7 @@ const list = async (q = {}) => {
     const rows = await db.query(
         `SELECT e.id, e.csr_id, e.company_name, e.contact_person, e.designation, e.email,
                 e.phone, e.budget, e.committed_amount, e.received_amount, e.area_of_interest,
-                e.status, e.location, e.created_at, e.submitted_via,
+                e.programme, e.status, e.location, e.created_at, e.submitted_via,
                 p.name AS project_name, p.slug AS project_slug,
                 o.id AS owner_id, o.name AS owner_name, o.email AS owner_email
          FROM csr_enquiries e
@@ -540,7 +541,7 @@ const exportRows = async (q = {}) => {
     const { clause, params } = buildFilters(q);
     const rows = await db.query(
         `SELECT e.csr_id, e.company_name, e.contact_person, e.designation, e.email, e.phone,
-                e.budget, e.committed_amount, e.received_amount, e.area_of_interest,
+                e.budget, e.committed_amount, e.received_amount, e.area_of_interest, e.programme,
                 e.location, e.status, e.status_reason, e.message, e.created_at, e.submitted_via,
                 p.name AS project_name,
                 o.name AS owner_name
@@ -563,6 +564,7 @@ const exportRows = async (q = {}) => {
         'Committed Amount': r.committed_amount == null ? '' : Number(r.committed_amount),
         'Received Amount': Number(r.received_amount),
         'Outstanding': r.committed_amount == null ? '' : Number(r.committed_amount) - Number(r.received_amount),
+        'Programme': r.programme || '',
         'Area of Interest': r.area_of_interest,
         'Preferred Project': r.project_name || '',
         'Location': r.location || '',
