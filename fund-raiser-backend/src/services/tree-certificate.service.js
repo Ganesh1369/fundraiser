@@ -52,6 +52,29 @@ const fmtDate = (d) => {
     return dt.toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' });
 };
 
+// "NAVEEN KOTTAM" / "naveen kottam" -> "Naveen Kottam". Only the first letter
+// of each word is capital, whatever case the donor typed. Words split on
+// spaces, dots and hyphens ("r.k. sharma-rao" -> "R.K. Sharma-Rao").
+const formatName = (raw) =>
+    String(raw || '')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .toLocaleLowerCase('en-IN')
+        .replace(/(^|[\s.\-])(\p{L})/gu, (_, sep, ch) => sep + ch.toLocaleUpperCase('en-IN'));
+
+// True if every character of `text` exists in the registered font. Great
+// Vibes only covers Latin; anything else falls back to Montserrat.
+const fontHasGlyphs = (doc, fontName, text) => {
+    doc.font(fontName);
+    const f = doc._font && doc._font.font;
+    if (!f || typeof f.hasGlyphForCodePoint !== 'function') return true;
+    for (const ch of text) {
+        if (ch === ' ') continue;
+        if (!f.hasGlyphForCodePoint(ch.codePointAt(0))) return false;
+    }
+    return true;
+};
+
 /**
  * Draw the certificate onto an existing PDFDocument.
  * @param {PDFDocument} doc
@@ -66,10 +89,20 @@ const drawCertificate = (doc, data) => {
     SVGtoPDF(doc, TEMPLATE_SVG, 0, 0, { width: PAGE_W, height: PAGE_H });
 
     // Donor name — Great Vibes green script, centred above the underline.
-    doc.font('Script').fontSize(SLOT.name.fontSize).fillColor(NAME_GREEN)
-        .text(donorName || 'Valued Donor', SLOT.name.cx - SLOT.name.w / 2, SLOT.name.y, {
-            width: SLOT.name.w, align: 'center', lineBreak: false, ellipsis: true
-        });
+    // Always one line: shrink the font until it fits the slot (never wrap —
+    // a wrapped second line lands on top of the "Thank you" text below).
+    const name = formatName(donorName) || 'Valued Donor';
+    const fontName = fontHasGlyphs(doc, 'Script', name) ? 'Script' : 'MontBold';
+    doc.font(fontName);
+    let size = SLOT.name.fontSize;
+    while (size > 8 && doc.fontSize(size).widthOfString(name) > SLOT.name.w) size -= 1;
+    doc.fontSize(size);
+    // Keep the baseline where the full-size name would sit, so a smaller
+    // name still rests on the underline instead of floating above it.
+    const ascent = (doc._font.ascender || 800) / 1000;
+    const y = SLOT.name.y + ascent * (SLOT.name.fontSize - size);
+    const x = SLOT.name.cx - doc.widthOfString(name) / 2;
+    doc.fillColor(NAME_GREEN).text(name, x, y, { lineBreak: false });
 
     // Stats — Montserrat Bold 23.2pt, cert green, left-aligned under each label.
     doc.font('MontBold').fontSize(STAT_FONT_SIZE).fillColor(VALUE_GREEN);
