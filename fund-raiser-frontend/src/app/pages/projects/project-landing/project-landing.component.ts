@@ -12,6 +12,7 @@ interface ProjectStats {
     donorCount: number;
     eventCount: number;
     treesFunded: number;
+    firstDonationAt: string | null;
 }
 
 interface Accomplishment {
@@ -144,37 +145,60 @@ interface Project {
                             {{ project.tagline }}
                         </p>
 
-                        <!-- Goal progress -->
+                        <!-- Open-ended impact counter: no target, no %. The project has no end point;
+                             milestones reached are proof, the next one is a waypoint, the track fades on. -->
                         <div class="mb-7">
-                            <div class="flex items-end justify-between mb-2">
-                                <div>
-                                    <div class="text-3xl md:text-4xl font-bold leading-none"
-                                         [ngClass]="heroBanner ? 'text-white' : 'text-accent'">
-                                        {{ formatCurrency(project.stats.totalRaised) }}
-                                    </div>
-                                    <div class="text-xs mt-1.5"
-                                         [ngClass]="heroBanner ? 'text-white/75' : 'text-neutral-500'">
-                                        raised of {{ formatCurrency(displayGoal) }} target
-                                    </div>
+                            <div class="flex items-baseline gap-x-3 gap-y-1 flex-wrap">
+                                <div class="text-3xl md:text-4xl font-bold leading-none"
+                                     [ngClass]="heroBanner ? 'text-white' : 'text-accent'">
+                                    {{ isTreeProject ? formatCount(countUp) + ' trees' : formatCurrency(countUp) }}
                                 </div>
-                                <div class="text-right">
-                                    <div class="text-lg font-bold" [ngClass]="heroBanner ? 'text-white' : 'text-accent'">
-                                        {{ goalPercent }}%
-                                    </div>
-                                    <div class="text-xs" [ngClass]="heroBanner ? 'text-white/75' : 'text-neutral-500'">
-                                        funded
-                                    </div>
+                                <div class="text-sm font-medium"
+                                     [ngClass]="heroBanner ? 'text-white/80' : 'text-neutral-500'">
+                                    {{ isTreeProject ? 'funded so far' : 'raised so far' }}
                                 </div>
-                            </div>
-                            <div class="h-2 rounded-full overflow-hidden"
-                                 [ngClass]="heroBanner ? 'bg-white/25' : 'bg-neutral-200'">
-                                <div class="h-full bg-gradient-to-r from-primary to-primary-500 rounded-full transition-all duration-700"
-                                     [style.width.%]="goalPercent"></div>
                             </div>
                             <div class="flex items-center gap-2 mt-2 text-xs"
                                  [ngClass]="heroBanner ? 'text-white/80' : 'text-neutral-500'">
                                 <lucide-icon name="users" class="w-3.5 h-3.5"></lucide-icon>
-                                {{ project.stats.donorCount }} donor{{ project.stats.donorCount === 1 ? '' : 's' }} contributing so far
+                                <span>
+                                    <ng-container *ngIf="isTreeProject">{{ formatCurrency(project.stats.totalRaised) }} raised · </ng-container>
+                                    {{ project.stats.donorCount }} {{ project.stats.donorCount === 1 ? 'person has' : 'people have' }} backed {{ project.name }}<ng-container *ngIf="backedSince"> since {{ backedSince }}</ng-container>
+                                </span>
+                            </div>
+
+                            <!-- Milestone ladder -->
+                            <div *ngIf="isTreeProject" class="mt-5" aria-label="Tree milestones">
+                                <div class="relative flex items-start">
+                                    <ng-container *ngFor="let m of milestoneWindow; let first = first">
+                                        <!-- connector into this stop -->
+                                        <div *ngIf="!first" class="flex-1 h-1 mt-[7px] rounded-full overflow-hidden"
+                                             [ngClass]="heroBanner ? 'bg-white/25' : 'bg-neutral-200'">
+                                            <div class="h-full bg-primary rounded-full transition-all duration-700"
+                                                 [style.width.%]="m.reached ? 100 : nextMilestoneProgress"></div>
+                                        </div>
+                                        <!-- stop -->
+                                        <div class="flex flex-col items-center shrink-0 w-14 -mx-3">
+                                            <div class="w-[18px] h-[18px] rounded-full flex items-center justify-center"
+                                                 [ngClass]="m.reached ? 'bg-primary text-white' : (heroBanner ? 'bg-white/15 border-2 border-white' : 'bg-white border-2 border-primary')">
+                                                <lucide-icon *ngIf="m.reached" name="check" class="w-3 h-3"></lucide-icon>
+                                            </div>
+                                            <div class="text-xs font-bold mt-1.5" [ngClass]="heroBanner ? 'text-white' : 'text-accent'">{{ formatCount(m.value) }}</div>
+                                            <div class="text-[10px] leading-tight text-center"
+                                                 [ngClass]="heroBanner ? 'text-white/70' : 'text-neutral-500'">
+                                                {{ m.reached ? 'reached' : 'next' }}
+                                            </div>
+                                        </div>
+                                    </ng-container>
+                                    <!-- open-ended tail: the road continues -->
+                                    <div class="flex-[1.4] mt-[7px] h-1 border-t-4 border-dotted"
+                                         [ngClass]="heroBanner ? 'border-white/30' : 'border-neutral-300'"
+                                         style="mask-image: linear-gradient(to right, #000, transparent); -webkit-mask-image: linear-gradient(to right, #000, transparent);"></div>
+                                </div>
+                                <div class="text-xs mt-3" [ngClass]="heroBanner ? 'text-white/85' : 'text-neutral-600'">
+                                    <span class="font-semibold">{{ formatCount(nextMilestone - project.stats.treesFunded) }} trees</span>
+                                    to our next milestone of {{ formatCount(nextMilestone) }}. And we keep planting.
+                                </div>
                             </div>
                         </div>
 
@@ -563,6 +587,7 @@ export class ProjectLandingComponent implements OnInit, OnDestroy {
                     this.project = res?.data || null;
                     this.loading = false;
                     this.cdr.detectChanges();
+                    this.startCountUp();
                 });
             },
             error: () => {
@@ -584,7 +609,47 @@ export class ProjectLandingComponent implements OnInit, OnDestroy {
         });
     }
 
-    ngOnDestroy(): void { /* nothing to clean up yet */ }
+    ngOnDestroy(): void {
+        if (this.countUpFrame) cancelAnimationFrame(this.countUpFrame);
+    }
+
+    /** Hero headline value, animated from 0 up to the live total on load. */
+    countUp = 0;
+    private countUpFrame = 0;
+
+    private startCountUp(): void {
+        if (!this.project) return;
+        const target = this.isTreeProject ? this.project.stats.treesFunded : this.project.stats.totalRaised;
+        const reduceMotion = typeof window !== 'undefined'
+            && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+        if (!target || reduceMotion || typeof requestAnimationFrame === 'undefined') {
+            this.countUp = target || 0;
+            this.cdr.detectChanges();
+            return;
+        }
+        const duration = 1400;
+        const start = performance.now();
+        // Outside Angular: one detectChanges per frame instead of a full app tick.
+        this.zone.runOutsideAngular(() => {
+            const step = (now: number) => {
+                const t = Math.min(1, (now - start) / duration);
+                const eased = 1 - Math.pow(1 - t, 3);
+                this.countUp = Math.round(target * eased);
+                this.cdr.detectChanges();
+                if (t < 1) this.countUpFrame = requestAnimationFrame(step);
+            };
+            this.countUpFrame = requestAnimationFrame(step);
+        });
+    }
+
+    /** "Feb 2026": month of the first completed donation. */
+    get backedSince(): string | null {
+        const d = this.project?.stats.firstDonationAt;
+        if (!d) return null;
+        const date = new Date(d);
+        if (isNaN(date.getTime())) return null;
+        return date.toLocaleDateString('en-IN', { month: 'short', year: 'numeric' });
+    }
 
     // ---- Getters ----
 
@@ -598,20 +663,40 @@ export class ProjectLandingComponent implements OnInit, OnDestroy {
     }
 
     /**
-     * Derived display goal — no goal_amount column on `projects` yet, so we
-     * project to the next round number above 1.5x current raise (floor 1L).
-     * Looks credible at every fundraise stage without a schema change.
+     * Tree milestones for the hero ladder. The project is open-ended, so there is
+     * no target: past stops are proof, the next one is a waypoint. Past the last
+     * entry the ladder keeps going in 50,000-tree steps.
      */
-    get displayGoal(): number {
-        const raised = this.project?.stats.totalRaised || 0;
-        const projected = Math.max(raised * 1.5, 100000);
-        const magnitude = Math.pow(10, Math.floor(Math.log10(projected)));
-        return Math.ceil(projected / magnitude) * magnitude;
+    private static readonly TREE_MILESTONES = [100, 250, 500, 1000, 2500, 5000, 10000, 25000, 50000, 100000];
+
+    private get trees(): number { return this.project?.stats.treesFunded || 0; }
+
+    get nextMilestone(): number {
+        const next = ProjectLandingComponent.TREE_MILESTONES.find(m => m > this.trees);
+        if (next) return next;
+        return (Math.floor(this.trees / 50000) + 1) * 50000;
     }
-    get goalPercent(): number {
-        const raised = this.project?.stats.totalRaised || 0;
-        const goal = this.displayGoal || 1;
-        return Math.min(100, Math.round((raised / goal) * 100));
+
+    /** Up to two reached milestones, then the next one. */
+    get milestoneWindow(): { value: number; reached: boolean }[] {
+        const reached = ProjectLandingComponent.TREE_MILESTONES.filter(m => m <= this.trees);
+        for (let m = 150000; m <= this.trees; m += 50000) reached.push(m);
+        return [
+            ...reached.slice(-2).map(value => ({ value, reached: true })),
+            { value: this.nextMilestone, reached: false },
+        ];
+    }
+
+    /** % of the way from the last reached milestone to the next one. */
+    get nextMilestoneProgress(): number {
+        const window = this.milestoneWindow;
+        const prev = window.length > 1 ? window[window.length - 2].value : 0;
+        const span = this.nextMilestone - prev || 1;
+        return Math.max(0, Math.min(100, Math.round(((this.trees - prev) / span) * 100)));
+    }
+
+    formatCount(n: number): string {
+        return new Intl.NumberFormat('en-IN').format(n || 0);
     }
 
     /** Duplicate the donor list so the CSS marquee loops seamlessly. */
