@@ -24,6 +24,8 @@
             @for (p of projects; track p.id) {
                 <option [value]="p.id">{{ p.name }}</option>
             }
+            <!-- Given through the open /donate page ("Give any amount"), no login -->
+            <option value="anonymous">Anonymous donation</option>
         </select>
     </div>
     <div class="filter-group">
@@ -74,7 +76,7 @@
                 @for (donation of donations; track donation.id) {
                 <tr>
                     <td><a [routerLink]="['/admin/users', slugify(donation.user_name)]" [state]="{userId: donation.user_id}" class="user-link">{{ donation.user_name }}</a></td>
-                    <td>{{ donation.user_email }}</td>
+                    <td>{{ donation.user_email || '—' }}</td>
                     <td>{{ donation.project_name || '—' }}</td>
                     <td>{{ donation.event_name || '—' }}</td>
                     <td class="amount">{{ formatCurrency(donation.amount) }}</td>

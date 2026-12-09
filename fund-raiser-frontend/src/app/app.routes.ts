@@ -22,6 +22,11 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/user/dashboard/dashboard.component').then(m => m.DashboardComponent)
     },
     {
+        // Open route: give with just a name, or continue to quick-donate for trees + 80G.
+        path: 'donate',
+        loadComponent: () => import('./pages/donate/donate.component').then(m => m.DonateComponent)
+    },
+    {
         path: 'quick-donate',
         loadComponent: () => import('./pages/quick-donate/quick-donate.component').then(m => m.QuickDonateComponent)
     },

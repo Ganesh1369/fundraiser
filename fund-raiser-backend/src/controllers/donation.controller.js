@@ -46,6 +46,39 @@ exports.downloadTreeCertificate = async (req, res, next) => {
     }
 };
 
+// Guest donation from the open /donate page: no login, name + amount (+ optional email).
+exports.createGuestOrder = async (req, res, next) => {
+    try {
+        const { name, email, amount } = req.body || {};
+        const result = await donationService.createGuestOrder({ name, email, amount });
+        res.json({ success: true, data: result });
+    } catch (error) {
+        if (error.status) return res.status(error.status).json({ success: false, message: error.message });
+        next(error);
+    }
+};
+
+exports.verifyGuestPayment = async (req, res, next) => {
+    try {
+        const { razorpayOrderId, razorpayPaymentId, razorpaySignature } = req.body || {};
+        const result = await donationService.verifyGuestPayment(razorpayOrderId, razorpayPaymentId, razorpaySignature);
+        res.json({
+            success: true,
+            message: 'Payment verified successfully',
+            data: {
+                donationId: result.donationId,
+                amount: result.amount,
+                name: result.name,
+                paymentId: result.paymentId,
+                receiptEmail: result.email
+            }
+        });
+    } catch (error) {
+        if (error.status) return res.status(error.status).json({ success: false, message: error.message });
+        next(error);
+    }
+};
+
 // Verify payment
 exports.verifyPayment = async (req, res, next) => {
     try {

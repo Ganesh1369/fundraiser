@@ -285,6 +285,7 @@ const exportRegistrations = async ({ userType, fromDate, toDate, eventId, projec
                     WHEN 'email_login'    THEN 'Quick Donate'
                     WHEN 'admin_offline'  THEN 'Admin (Offline)'
                     WHEN 'event_register' THEN 'Event Register'
+                    WHEN 'guest_donate'   THEN 'Open Donate'
                     ELSE 'Register'
                 END as "Signup Source",
                 u.email_verified as "Email Verified",
@@ -313,6 +314,27 @@ const exportRegistrations = async ({ userType, fromDate, toDate, eventId, projec
     return xlsx.write(workbook, { type: 'buffer', bookType: 'xlsx' });
 };
 
+// ─── Donations from the open /donate page ("Give any amount") ────────────────
+// They carry donations.guest_name (what the donor typed). In the admin list and
+// exports they are shown under the project "Anonymous donation", with the typed
+// name / email in place of the stub donor account's, and can be filtered with
+// projectId=anonymous. A real project filter leaves them out, so every row under
+// a project filter shows that project's name.
+const GUEST_PROJECT_FILTER = 'anonymous';
+const SQL_DONATION_PROJECT = `CASE WHEN d.guest_name IS NOT NULL THEN 'Anonymous donation' ELSE p.name END`;
+const SQL_DONATION_DONOR_NAME = `COALESCE(d.guest_name, u.name)`;
+const SQL_DONATION_DONOR_EMAIL = `CASE WHEN d.guest_name IS NOT NULL THEN d.guest_email ELSE u.email END`;
+
+const pushDonationProjectFilter = (whereConditions, params, projectId) => {
+    if (!projectId) return;
+    if (projectId === GUEST_PROJECT_FILTER) {
+        whereConditions.push(`d.guest_name IS NOT NULL`);
+        return;
+    }
+    whereConditions.push(`d.project_id = ? AND d.guest_name IS NULL`);
+    params.push(projectId);
+};
+
 /**
  * Get donations with filters
  */
@@ -325,7 +347,7 @@ const getDonations = async ({ status, fromDate, toDate, projectId, eventId, page
     if (status) { whereConditions.push(`d.status = ?`); params.push(status); }
     if (fromDate) { whereConditions.push(`d.created_at >= ?`); params.push(fromDate); }
     if (toDate) { whereConditions.push(`d.created_at <= ?`); params.push(toDate); }
-    if (projectId) { whereConditions.push(`d.project_id = ?`); params.push(projectId); }
+    pushDonationProjectFilter(whereConditions, params, projectId);
     if (eventId) { whereConditions.push(`d.event_id = ?`); params.push(eventId); }
     const whereClause = 'WHERE ' + whereConditions.join(' AND ');
 
@@ -336,9 +358,10 @@ const getDonations = async ({ status, fromDate, toDate, projectId, eventId, page
                 d.razorpay_order_id, d.razorpay_payment_id, d.payment_reference, d.payment_received_at,
                 d.reversed_at, d.reversal_reason, d.request_80g,
                 d.created_at, d.project_id, d.event_id, d.num_trees,
-                u.name as user_name, u.email as user_email, u.phone as user_phone,
+                ${SQL_DONATION_DONOR_NAME} as user_name, ${SQL_DONATION_DONOR_EMAIL} as user_email, u.phone as user_phone,
                 u.user_type, u.city as user_city, u.pan_number as user_pan,
-                p.name as project_name, p.slug as project_slug,
+                ${SQL_DONATION_PROJECT} as project_name, p.slug as project_slug,
+                (d.guest_name IS NOT NULL) as is_guest,
                 e.event_name as event_name,
                 ref.name as referrer_name
          FROM donations d
@@ -371,14 +394,14 @@ const exportDonations = async ({ status, fromDate, toDate, projectId, eventId })
     if (status) { whereConditions.push(`d.status = ?`); params.push(status); }
     if (fromDate) { whereConditions.push(`d.created_at >= ?`); params.push(fromDate); }
     if (toDate) { whereConditions.push(`d.created_at <= ?`); params.push(toDate); }
-    if (projectId) { whereConditions.push(`d.project_id = ?`); params.push(projectId); }
+    pushDonationProjectFilter(whereConditions, params, projectId);
     if (eventId) { whereConditions.push(`d.event_id = ?`); params.push(eventId); }
     const whereClause = 'WHERE ' + whereConditions.join(' AND ');
 
     const result = await db.query(
-        `SELECT u.name as "Donor Name", u.email as "Donor Email", u.phone as "Donor Phone",
+        `SELECT ${SQL_DONATION_DONOR_NAME} as "Donor Name", ${SQL_DONATION_DONOR_EMAIL} as "Donor Email", u.phone as "Donor Phone",
                 u.user_type as "Donor Type", u.city as "Donor City",
-                p.name as "Project",
+                ${SQL_DONATION_PROJECT} as "Project",
                 d.amount as "Amount (INR)", d.currency as "Currency", d.status as "Payment Status",
                 d.payment_method as "Payment Method",
                 d.razorpay_order_id as "Razorpay Order ID",
@@ -412,13 +435,13 @@ const exportDonations = async ({ status, fromDate, toDate, projectId, eventId })
  * sql is the SELECT expression (aliased at build time).
  */
 const DONATION_EXPORT_COLUMNS = {
-    donor_name:          { label: 'Donor Name',                sql: 'u.name' },
-    donor_email:         { label: 'Donor Email',               sql: 'u.email' },
+    donor_name:          { label: 'Donor Name',                sql: SQL_DONATION_DONOR_NAME },
+    donor_email:         { label: 'Donor Email',               sql: SQL_DONATION_DONOR_EMAIL },
     donor_phone:         { label: 'Donor Phone',               sql: 'u.phone' },
     donor_type:          { label: 'Donor Type',                sql: 'u.user_type' },
     donor_city:          { label: 'Donor City',                sql: 'u.city' },
     donor_pan:           { label: 'Donor PAN',                 sql: 'u.pan_number' },
-    project:             { label: 'Project',                   sql: 'p.name' },
+    project:             { label: 'Project',                   sql: SQL_DONATION_PROJECT },
     event:               { label: 'Event',                     sql: 'e.event_name' },
     amount:              { label: 'Amount (INR)',              sql: 'd.amount' },
     currency:            { label: 'Currency',                  sql: 'd.currency' },
@@ -453,7 +476,7 @@ const exportDonationsCustom = async ({ status, fromDate, toDate, projectId, even
     if (status)    { whereConditions.push(`d.status = ?`);     params.push(status); }
     if (fromDate)  { whereConditions.push(`d.created_at >= ?`); params.push(fromDate); }
     if (toDate)    { whereConditions.push(`d.created_at <= ?`); params.push(toDate); }
-    if (projectId) { whereConditions.push(`d.project_id = ?`); params.push(projectId); }
+    pushDonationProjectFilter(whereConditions, params, projectId);
     if (eventId)   { whereConditions.push(`d.event_id = ?`);   params.push(eventId); }
     const whereClause = 'WHERE ' + whereConditions.join(' AND ');
 

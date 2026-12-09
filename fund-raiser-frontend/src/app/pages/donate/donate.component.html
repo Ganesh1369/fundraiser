@@ -1,0 +1,263 @@
+<!-- One screen, no scrolling on desktop: banner, heading and both cards fit the viewport. -->
+<div class="relative min-h-screen flex flex-col overflow-hidden"
+     [ngClass]="heroBanner ? 'text-white' : 'text-accent bg-gradient-to-br from-green-50 via-white to-emerald-50'">
+
+    <!-- ROOTS banner (same image and dark wash as the project page hero) -->
+    @if (heroBanner) {
+    <div class="banner-drift absolute inset-0 bg-cover bg-center" [style.backgroundImage]="'url(' + heroBanner + ')'"></div>
+    <div class="absolute inset-0 bg-gradient-to-b from-black/75 via-black/65 to-black/90"></div>
+    }
+
+    <!-- Top bar -->
+    <header class="rise relative z-10">
+        <div class="max-w-5xl mx-auto px-5 h-14 flex items-center justify-between">
+            <a routerLink="/donate" class="flex items-center gap-2 font-bold text-sm no-underline"
+               [ngClass]="heroBanner ? 'bg-white rounded-lg px-2.5 py-1 text-accent' : 'text-accent'">
+                <img src="/ice_logo.svg" alt="ICE" class="h-5">
+                <span>ICE <span class="text-primary">Network</span></span>
+            </a>
+            <a routerLink="/login" class="text-sm font-medium no-underline"
+               [ngClass]="heroBanner ? 'text-white/85 hover:text-white' : 'text-neutral-600 hover:text-accent'">
+                Sign in
+            </a>
+        </div>
+    </header>
+
+    <main class="relative z-10 flex-1 flex flex-col justify-center max-w-5xl mx-auto w-full px-5 pt-1 pb-5">
+
+        <!-- Heading -->
+        <div class="rise text-center mb-4" style="--d: 0.1s">
+            <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-semibold uppercase tracking-wider mb-2"
+                 [ngClass]="heroBanner ? 'bg-primary text-white' : 'bg-primary-50 text-primary-600'">
+                <span class="w-1.5 h-1.5 rounded-full animate-pulse" [ngClass]="heroBanner ? 'bg-white' : 'bg-primary'"></span>
+                Project ROOTS
+            </div>
+            <h1 class="text-2xl md:text-3xl font-bold leading-tight tracking-tight m-0 mb-1"
+                [ngClass]="heroBanner ? 'text-white drop-shadow-[0_2px_10px_rgba(0,0,0,0.6)]' : 'text-accent'">
+                Plant trees. Restore life.
+            </h1>
+            <p class="text-sm m-0"
+               [ngClass]="heroBanner ? 'text-white/90 drop-shadow-[0_1px_6px_rgba(0,0,0,0.6)]' : 'text-neutral-600'">
+                Choose how you would like to give.
+            </p>
+        </div>
+
+        <!-- Two ways to give -->
+        <div class="relative grid md:grid-cols-2 gap-4 md:gap-6 items-stretch">
+
+            <!-- "or" between the two cards (desktop only) -->
+            <div style="--d: 0.75s" class="pop hidden md:flex absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-10 w-10 h-10 rounded-full bg-white text-accent text-[11px] font-bold uppercase items-center justify-center shadow-lg ring-4 ring-black/25"
+                 aria-hidden="true">or</div>
+
+            <!-- 1. Give any amount -->
+            <section style="--d: 0.25s" class="rise group relative bg-white rounded-3xl shadow-2xl ring-1 ring-white/40 text-accent flex flex-col overflow-hidden transition-transform duration-200 hover:-translate-y-1">
+                <div class="p-5 flex flex-col flex-1">
+                    <div class="flex items-center gap-3 mb-3">
+                        <div class="w-11 h-11 shrink-0 rounded-2xl bg-gradient-to-br from-primary to-primary-600 text-white flex items-center justify-center shadow-md">
+                            <lucide-icon name="heart" class="beat w-5 h-5"></lucide-icon>
+                        </div>
+                        <div class="min-w-0 flex-1">
+                            <h2 class="text-lg font-bold leading-tight m-0">Give any amount</h2>
+                            <p class="text-xs text-neutral-500 m-0">Just your name and the amount. No sign-up needed.</p>
+                        </div>
+                        <div class="hidden sm:inline-flex items-center gap-1 px-2 py-1 rounded-full bg-primary-50 text-[10px] text-primary-600 font-semibold whitespace-nowrap">
+                            <lucide-icon name="shield-check" class="w-3.5 h-3.5"></lucide-icon>
+                            SECURE
+                        </div>
+                    </div>
+
+                    @if (giveError) {
+                    <div class="flex items-start gap-2 px-3 py-2 bg-red-50 border border-red-100 rounded-lg text-red-700 text-xs mb-3">
+                        <lucide-icon name="alert-triangle" class="w-3.5 h-3.5 shrink-0 mt-0.5"></lucide-icon>
+                        <span>{{ giveError }}</span>
+                    </div>
+                    }
+
+                    <form (ngSubmit)="give()" class="flex flex-col gap-3 flex-1" novalidate>
+                        <div class="grid sm:grid-cols-2 gap-3">
+                            <div>
+                                <label for="give-name" class="block text-xs font-semibold text-neutral-600 mb-1">Name</label>
+                                <input id="give-name" type="text" autocomplete="name" maxlength="100"
+                                    class="w-full px-3 py-2.5 bg-neutral-50 border border-neutral-200 rounded-xl text-sm text-neutral-900 placeholder-neutral-400 focus:bg-white focus:border-primary focus:ring-2 focus:ring-primary/15 transition-all"
+                                    placeholder="Your name" [(ngModel)]="giveName" name="giveName">
+                            </div>
+                            <div>
+                                <label for="give-email" class="block text-xs font-semibold text-neutral-600 mb-1">
+                                    Email <span class="text-neutral-400 font-normal">(optional, for a receipt)</span>
+                                </label>
+                                <input id="give-email" type="email" autocomplete="email" maxlength="255"
+                                    class="w-full px-3 py-2.5 bg-neutral-50 border border-neutral-200 rounded-xl text-sm text-neutral-900 placeholder-neutral-400 focus:bg-white focus:border-primary focus:ring-2 focus:ring-primary/15 transition-all"
+                                    placeholder="you&#64;example.com" [(ngModel)]="giveEmail" name="giveEmail">
+                            </div>
+                        </div>
+
+                        <!-- Amount: the one decision on this card, so it gets the biggest field -->
+                        <div>
+                            <label for="give-amount" class="block text-xs font-semibold text-neutral-600 mb-1">Amount</label>
+                            <div class="flex items-stretch rounded-xl border-2 border-primary-200 bg-primary-50 overflow-hidden focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15 transition-all">
+                                <span class="px-4 flex items-center bg-primary text-white text-lg font-bold">₹</span>
+                                <input id="give-amount" type="number" inputmode="decimal" min="1" step="1"
+                                    class="w-full px-3 py-2.5 bg-transparent border-0 text-xl font-bold text-accent placeholder:text-sm placeholder:font-medium placeholder:text-neutral-400 focus:ring-0 focus:outline-none"
+                                    placeholder="Enter any amount" [(ngModel)]="giveAmount" name="giveAmount">
+                            </div>
+                        </div>
+
+                        <ul class="flex flex-wrap gap-x-4 gap-y-1 list-none p-0 m-0 text-[11px] text-neutral-600">
+                            <li class="inline-flex items-center gap-1"><lucide-icon name="check" class="w-3.5 h-3.5 text-primary-600"></lucide-icon>No account needed</li>
+                            <li class="inline-flex items-center gap-1"><lucide-icon name="check" class="w-3.5 h-3.5 text-primary-600"></lucide-icon>Any amount welcome</li>
+                            <li class="inline-flex items-center gap-1"><lucide-icon name="check" class="w-3.5 h-3.5 text-primary-600"></lucide-icon>Done in under a minute</li>
+                        </ul>
+
+                        <button type="submit" [disabled]="isPaying"
+                            class="shine mt-auto w-full py-3 bg-gradient-to-r from-primary to-primary-600 text-white text-sm font-semibold rounded-xl shadow-md hover:shadow-lg hover:brightness-105 disabled:opacity-50 disabled:cursor-not-allowed transition-all inline-flex items-center justify-center gap-2">
+                            @if (isPaying) {
+                            <span class="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"></span>
+                            Opening payment…
+                            } @else {
+                            <lucide-icon name="heart" class="w-4 h-4"></lucide-icon>
+                            Donate{{ giveAmountValid ? ' ' + formatCurrency(giveAmount!) : '' }}
+                            <lucide-icon name="arrow-right" class="nudge w-4 h-4"></lucide-icon>
+                            }
+                        </button>
+                    </form>
+                </div>
+            </section>
+
+            <!-- 2. Trees + 80G -->
+            <section style="--d: 0.4s" class="rise group relative bg-white rounded-3xl shadow-2xl ring-1 ring-white/40 text-accent flex flex-col overflow-hidden transition-transform duration-200 hover:-translate-y-1">
+                <div class="p-5 flex flex-col flex-1">
+                    <div class="flex items-center gap-3 mb-3">
+                        <div class="w-11 h-11 shrink-0 rounded-2xl bg-gradient-to-br from-accent-600 to-accent-900 text-white flex items-center justify-center shadow-md">
+                            <lucide-icon name="sprout" class="sway w-5 h-5"></lucide-icon>
+                        </div>
+                        <div class="min-w-0 flex-1">
+                            <h2 class="text-lg font-bold leading-tight m-0">Plant trees, get an 80G receipt</h2>
+                            <p class="text-xs text-neutral-500 m-0">Choose how many trees you would like to plant.</p>
+                        </div>
+                        <div class="hidden sm:inline-flex items-center gap-1 px-2 py-1 rounded-full bg-accent-50 text-[10px] text-accent font-semibold whitespace-nowrap">
+                            <lucide-icon name="badge-check" class="w-3.5 h-3.5"></lucide-icon>
+                            80G ELIGIBLE
+                        </div>
+                    </div>
+
+                    @if (treeError) {
+                    <div class="flex items-start gap-2 px-3 py-2 bg-red-50 border border-red-100 rounded-lg text-red-700 text-xs mb-3">
+                        <lucide-icon name="alert-triangle" class="w-3.5 h-3.5 shrink-0 mt-0.5"></lucide-icon>
+                        <span>{{ treeError }}</span>
+                    </div>
+                    }
+
+                    <form (ngSubmit)="continueToTrees()" class="flex flex-col gap-3 flex-1" novalidate>
+                        @if (signedInName) {
+                        <div class="flex items-center gap-2 px-3 py-2.5 bg-neutral-50 border border-neutral-200 rounded-xl text-sm text-neutral-600">
+                            <lucide-icon name="user" class="w-4 h-4 text-neutral-400"></lucide-icon>
+                            <span>Signed in as <strong class="text-accent">{{ signedInName }}</strong></span>
+                        </div>
+                        } @else {
+                        <div class="grid sm:grid-cols-2 gap-3">
+                            <div>
+                                <label for="tree-name" class="block text-xs font-semibold text-neutral-600 mb-1">Name</label>
+                                <input id="tree-name" type="text" autocomplete="name" maxlength="100"
+                                    class="w-full px-3 py-2.5 bg-neutral-50 border border-neutral-200 rounded-xl text-sm text-neutral-900 placeholder-neutral-400 focus:bg-white focus:border-accent focus:ring-2 focus:ring-accent/15 transition-all"
+                                    placeholder="Your name" [(ngModel)]="treeName" name="treeName">
+                            </div>
+                            <div>
+                                <label for="tree-email" class="block text-xs font-semibold text-neutral-600 mb-1">Email</label>
+                                <input id="tree-email" type="email" autocomplete="email" maxlength="255"
+                                    class="w-full px-3 py-2.5 bg-neutral-50 border border-neutral-200 rounded-xl text-sm text-neutral-900 placeholder-neutral-400 focus:bg-white focus:border-accent focus:ring-2 focus:ring-accent/15 transition-all"
+                                    placeholder="you&#64;example.com" [(ngModel)]="treeEmail" name="treeEmail">
+                            </div>
+                        </div>
+                        }
+
+                        <!-- What this route gives that the quick one does not -->
+                        <ul class="list-none p-0 m-0 rounded-xl bg-accent-50 border border-accent-100 divide-y divide-accent-100 text-xs text-neutral-700">
+                            <li class="flex items-center gap-2.5 px-3 py-2">
+                                <lucide-icon name="receipt" class="w-4 h-4 shrink-0 text-accent"></lucide-icon>
+                                <span><strong class="text-accent">Need an 80G tax receipt?</strong> Continue here and request it right after you donate.</span>
+                            </li>
+                            <li class="flex items-center gap-2.5 px-3 py-2">
+                                <lucide-icon name="award" class="w-4 h-4 shrink-0 text-accent"></lucide-icon>
+                                <span>A tree certificate in your name, sent by email.</span>
+                            </li>
+                        </ul>
+
+                        <button type="submit" [disabled]="isContinuing"
+                            style="--d: 3.5s" class="shine mt-auto w-full py-3 bg-gradient-to-r from-accent-600 to-accent-900 text-white text-sm font-semibold rounded-xl shadow-md hover:shadow-lg hover:brightness-110 disabled:opacity-50 disabled:cursor-not-allowed transition-all inline-flex items-center justify-center gap-2">
+                            @if (isContinuing) {
+                            <span class="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"></span>
+                            Just a moment…
+                            } @else {
+                            <lucide-icon name="sprout" class="w-4 h-4"></lucide-icon>
+                            Continue to plant trees
+                            <lucide-icon name="arrow-right" class="nudge w-4 h-4"></lucide-icon>
+                            }
+                        </button>
+                    </form>
+                </div>
+            </section>
+        </div>
+
+        <div style="--d: 0.6s" class="rise flex items-center justify-center gap-1.5 text-[11px] mt-3"
+             [ngClass]="heroBanner ? 'text-white/75' : 'text-neutral-500'">
+            <lucide-icon name="lock" class="w-3 h-3"></lucide-icon>
+            Secured by Razorpay · UPI, cards, netbanking accepted
+        </div>
+    </main>
+</div>
+
+<!-- Thank-you popup after a completed "give any amount" payment -->
+@if (thanks) {
+<div class="backdrop-in fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4" role="dialog" aria-modal="true" aria-labelledby="thanks-title">
+    <div class="panel-in w-full max-w-sm bg-white rounded-3xl shadow-2xl p-7 text-center">
+        <div class="tick-in w-14 h-14 mx-auto mb-4 rounded-full bg-primary-50 text-primary flex items-center justify-center">
+            <lucide-icon name="circle-check" class="w-8 h-8"></lucide-icon>
+        </div>
+        <p class="text-[11px] text-primary-600 font-semibold uppercase tracking-widest m-0 mb-1">Payment successful</p>
+        <h2 id="thanks-title" class="text-xl font-bold text-accent m-0 mb-3 break-words">Thank you, {{ thanks.name }}!</h2>
+
+        <div class="rounded-2xl bg-primary-50 border border-primary-100 px-4 py-3 mb-4">
+            <p class="text-sm text-neutral-600 m-0 mb-1">We have received your donation of</p>
+            <p class="text-3xl font-bold text-primary-600 m-0">{{ formatCurrency(thanks.amount) }}</p>
+        </div>
+
+        <!-- Only for donors who gave an email on the form -->
+        @if (thanks.receiptEmail) {
+        <div class="flex items-start gap-2 text-left rounded-xl bg-neutral-50 border border-neutral-200 px-3 py-2.5 mb-4">
+            <lucide-icon name="mail" class="w-4 h-4 shrink-0 mt-0.5 text-primary-600"></lucide-icon>
+            <span class="text-sm text-neutral-700">Your receipt has also been sent to <strong class="text-accent break-all">{{ thanks.receiptEmail }}</strong>.</span>
+        </div>
+        }
+
+        <p class="text-xs text-neutral-400 m-0 mb-5 break-all">Payment ID: {{ thanks.paymentId }}</p>
+
+        <button type="button" (click)="closeThanks()"
+            class="w-full py-3 bg-gradient-to-r from-primary to-primary-600 text-white font-semibold rounded-xl shadow-md hover:brightness-105 transition-all text-sm">
+            Done
+        </button>
+    </div>
+</div>
+}
+
+<!-- Name-conflict prompt: email already on file under a different name -->
+@if (showNameConflict) {
+<div class="backdrop-in fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4" role="dialog" aria-modal="true" aria-labelledby="conflict-title">
+    <div class="panel-in w-full max-w-sm bg-white rounded-2xl shadow-xl p-6">
+        <h2 id="conflict-title" class="text-lg font-bold text-accent m-0 mb-2">Welcome back!</h2>
+        <p class="text-sm text-neutral-600 mb-5 leading-relaxed">
+            We have you on file as <strong>{{ conflictExistingName }}</strong>. Would you like to continue with that,
+            or update your name to <strong>{{ conflictSubmittedName }}</strong>?
+        </p>
+        <div class="flex flex-col gap-2">
+            <button type="button" (click)="resolveNameConflict('keep')"
+                class="w-full py-2.5 border border-neutral-200 text-neutral-700 font-medium rounded-xl hover:border-neutral-300 transition-colors text-sm">
+                Continue as {{ conflictExistingName }}
+            </button>
+            <button type="button" (click)="resolveNameConflict('new')"
+                class="w-full py-2.5 bg-primary text-white font-semibold rounded-xl hover:bg-primary-500 transition-colors text-sm">
+                Update to {{ conflictSubmittedName }}
+            </button>
+        </div>
+    </div>
+</div>
+}

@@ -57,6 +57,7 @@ async function handlePaymentCaptured(payment) {
     let donationForEmail = null;
     let userForEmail = null;
     let createdCertId = null;
+    let matchedPending = false;
 
     try {
         await client.query('BEGIN');
@@ -68,6 +69,7 @@ async function handlePaymentCaptured(payment) {
              WHERE razorpay_order_id = ? AND status = 'pending'`,
             [payment.id, payment.method, payment.order_id]
         );
+        matchedPending = updateResult.rowCount > 0;
 
         if (updateResult.rowCount > 0) {
             const donationResult = await client.query(
@@ -153,6 +155,21 @@ async function handlePaymentCaptured(payment) {
         throw error;
     } finally {
         client.release();
+    }
+
+    // Guest donations (open /donate page) have no pending row: the donation is
+    // only written once it is paid. If the donor's browser never reached
+    // /guest/verify (tab closed mid-payment), record it from here instead.
+    if (!matchedPending && payment.order_id) {
+        const known = await db.query('SELECT id FROM donations WHERE razorpay_order_id = ?', [payment.order_id]);
+        if (known.rows.length === 0) {
+            try {
+                const guest = await donationService.finaliseGuestDonation(payment.order_id, payment.id);
+                if (guest && !guest.alreadyRecorded) console.log(`Guest donation recorded from webhook for order: ${payment.order_id}`);
+            } catch (err) {
+                console.error('webhook guest donation failed:', err?.message || err);
+            }
+        }
     }
 
     // ===== Post-commit, best-effort side-effects (audit B4 fix). =====

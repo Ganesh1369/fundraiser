@@ -262,7 +262,7 @@ const loginUser = async (email, password) => {
  *
  * NOTE: there is no password/verification here — anyone with an email can enter.
  */
-const emailLogin = async (name, email, nameChoice) => {
+const emailLogin = async (name, email, nameChoice, { existingOnly = false } = {}) => {
     const normEmail = email.toLowerCase().trim();
     const cleanName = (name || '').trim();
 
@@ -293,6 +293,10 @@ const emailLogin = async (name, email, nameChoice) => {
             user.name = cleanName;
         }
         // nameChoice === 'keep' or no conflict → leave user.name alone.
+    } else if (existingOnly) {
+        // The open /donate page sends first-time donors to the full /register
+        // form instead of creating a passwordless account for them here.
+        return { notRegistered: true };
     } else {
         // Create a new passwordless account. phone + password_hash are NOT NULL
         // in the schema, so store an empty phone and a random, unusable hash.

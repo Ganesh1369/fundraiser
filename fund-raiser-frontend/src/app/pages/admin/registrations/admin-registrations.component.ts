@@ -19,14 +19,15 @@ interface Registration {
     created_at: string;
     enrolled_event_name?: string | null;
     first_project_name?: string | null;
-    signup_source?: 'register' | 'email_login' | 'admin_offline' | 'event_register' | null;
+    signup_source?: 'register' | 'email_login' | 'admin_offline' | 'event_register' | 'guest_donate' | null;
 }
 
 const SIGNUP_SOURCE_LABEL: Record<string, string> = {
     register: 'Register',
     email_login: 'Quick Donate',
     admin_offline: 'Admin (Offline)',
-    event_register: 'Event Register'
+    event_register: 'Event Register',
+    guest_donate: 'Open Donate'
 };
 
 @Component({

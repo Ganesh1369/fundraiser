@@ -656,8 +656,194 @@ const streamTreeCertificate = async (donationId, userId, stream, opts = {}) => {
     }, stream);
 };
 
+// ─── Guest donations (open /donate page) ─────────────────────────────────────
+// No login. The donor gives a name, an amount and optionally an email. Nothing
+// is written to our database until Razorpay confirms the payment: the name and
+// email ride along in the Razorpay order notes, and the donation row (plus a
+// donor account to own it) is created by finaliseGuestDonation, which both the
+// browser's verify call and the payment.captured webhook can trigger safely.
+
+// Donors who give no email still need a users row (donations.user_id and
+// users.email are NOT NULL), so they get a placeholder on a reserved,
+// undeliverable domain. Nothing should ever be mailed to these addresses.
+const GUEST_EMAIL_DOMAIN = 'guest.invalid';
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/** Letters, digits, spaces and . ' - only: the name is echoed into an HTML email. */
+const cleanGuestName = (name) => String(name || '')
+    .replace(/[^\p{L}\p{M}\p{N} .'-]/gu, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 100);
+
+const createGuestOrder = async ({ name, email, amount }) => {
+    const guestName = cleanGuestName(name);
+    if (!guestName) throw { status: 400, message: 'Please enter your name' };
+
+    const guestEmail = String(email || '').trim().toLowerCase();
+    if (guestEmail && (!EMAIL_RE.test(guestEmail) || guestEmail.length > 255)) {
+        throw { status: 400, message: 'Please enter a valid email address, or leave it empty' };
+    }
+
+    const rupees = Number(amount);
+    if (!Number.isFinite(rupees) || rupees < 1) {
+        throw { status: 400, message: 'Please provide a valid amount (minimum ₹1)' };
+    }
+
+    let order;
+    try {
+        order = await razorpay.orders.create({
+            amount: Math.round(rupees * 100),
+            currency: 'INR',
+            receipt: `guest_${Date.now()}`,
+            notes: { flow: 'guest', guestName, guestEmail }
+        });
+    } catch (err) {
+        const reason = err?.error?.description || err?.message || 'unknown error';
+        console.error('Razorpay guest order creation failed:', err?.statusCode, err?.error?.code, reason);
+        throw { status: 502, message: `Payment gateway error: ${reason}` };
+    }
+
+    return {
+        orderId: order.id,
+        amount: order.amount,
+        currency: order.currency,
+        keyId: process.env.RAZORPAY_KEY_ID
+    };
+};
+
+/**
+ * Record a paid guest donation. Idempotent per Razorpay order: a second call
+ * (verify + webhook racing, or a retry) returns the existing row and does not
+ * send the receipt again.
+ *
+ * Returns null when the order was not created by createGuestOrder.
+ */
+const finaliseGuestDonation = async (razorpayOrderId, razorpayPaymentId, razorpaySignature = null) => {
+    let order;
+    let payment;
+    try {
+        order = await razorpay.orders.fetch(razorpayOrderId);
+        if (order?.notes?.flow !== 'guest') return null;
+        payment = await razorpay.payments.fetch(razorpayPaymentId);
+    } catch (err) {
+        const reason = err?.error?.description || err?.message || 'unknown error';
+        console.error('Razorpay lookup failed for guest donation:', razorpayOrderId, reason);
+        throw { status: 502, message: `Payment gateway error: ${reason}` };
+    }
+    if (payment.order_id !== razorpayOrderId || !['captured', 'authorized'].includes(payment.status)) {
+        throw { status: 400, message: 'Payment verification failed' };
+    }
+
+    const guestName = cleanGuestName(order.notes.guestName) || 'Friend';
+    const guestEmail = EMAIL_RE.test(order.notes.guestEmail || '') ? order.notes.guestEmail.toLowerCase() : null;
+    const amount = Number(payment.amount) / 100;
+    const summary = { amount, name: guestName, email: guestEmail, paymentId: razorpayPaymentId };
+
+    const resolvedProjectId = await resolveProjectId(null);
+    const lockName = `guest_donation_${razorpayOrderId}`;
+    const client = await db.getClient();
+    let locked = false;
+    let inTransaction = false;
+    let donationId;
+    try {
+        const lock = await client.query('SELECT GET_LOCK(?, 10) AS got', [lockName]);
+        locked = Number(lock.rows[0]?.got) === 1;
+        if (!locked) throw { status: 503, message: 'Payment is still being recorded. Please wait a moment.' };
+
+        const existing = await client.query('SELECT id FROM donations WHERE razorpay_order_id = ?', [razorpayOrderId]);
+        if (existing.rows.length > 0) {
+            return { ...summary, donationId: existing.rows[0].id, alreadyRecorded: true };
+        }
+
+        await client.query('BEGIN');
+        inTransaction = true;
+
+        // An email we already know keeps its account (and its name); otherwise
+        // create a stub donor, the same shape the passwordless login creates.
+        let donor = null;
+        if (guestEmail) {
+            const found = await client.query('SELECT id, referred_by FROM users WHERE email = ?', [guestEmail]);
+            donor = found.rows[0] || null;
+        }
+        if (!donor) {
+            const userId = uuidv4();
+            const passwordHash = await bcrypt.hash(crypto.randomBytes(24).toString('hex'), 12);
+            const referralCode = await generateReferralCodeUnique(client);
+            const storedEmail = guestEmail || `guest-${crypto.randomBytes(8).toString('hex')}@${GUEST_EMAIL_DOMAIN}`;
+            await client.query(
+                `INSERT INTO users (id, user_type, name, email, phone, password_hash, referral_code, email_verified, signup_source)
+                 VALUES (?, 'individual', ?, ?, '', ?, ?, false, 'guest_donate')`,
+                [userId, guestName, storedEmail, passwordHash, referralCode]
+            );
+            donor = { id: userId, referred_by: null };
+        }
+
+        donationId = uuidv4();
+        await client.query(
+            `INSERT INTO donations (id, user_id, amount, currency, razorpay_order_id, razorpay_payment_id, razorpay_signature,
+                                    status, payment_method, referrer_id, request_80g, purpose, project_id,
+                                    guest_name, guest_email)
+             VALUES (?, ?, ?, 'INR', ?, ?, ?, 'completed', 'razorpay', ?, false, 'donation', ?, ?, ?)`,
+            [donationId, donor.id, amount, razorpayOrderId, razorpayPaymentId, razorpaySignature, donor.referred_by || null, resolvedProjectId,
+                guestName, guestEmail]
+        );
+
+        // Same referral policy as a signed-in donation.
+        if (donor.referred_by) {
+            const pointsToAward = computePoints(amount, 2);
+            if (pointsToAward > 0) {
+                await client.query('UPDATE users SET referral_points = referral_points + ? WHERE id = ?', [pointsToAward, donor.referred_by]);
+                await client.query(
+                    `INSERT INTO referral_points_history (user_id, donation_id, points_earned, donor_name)
+                     VALUES (?, ?, ?, ?)`,
+                    [donor.referred_by, donationId, pointsToAward, guestName]
+                );
+                await client.query('UPDATE donations SET points_awarded = true WHERE id = ?', [donationId]);
+            }
+        }
+
+        await client.query('COMMIT');
+        inTransaction = false;
+    } catch (error) {
+        if (inTransaction) { try { await client.query('ROLLBACK'); } catch (_) {} }
+        throw error;
+    } finally {
+        if (locked) { try { await client.query('SELECT RELEASE_LOCK(?)', [lockName]); } catch (_) {} }
+        client.release();
+    }
+
+    // Receipt only when the donor chose to give an email (non-blocking).
+    if (guestEmail) {
+        emailService.sendDonationConfirmationEmail(guestEmail, guestName, amount, razorpayPaymentId, new Date())
+            .then(info => console.log(`[guest donation email] sent to ${guestEmail}, messageId=${info?.messageId || '?'}`))
+            .catch(err => console.error(`[guest donation email] FAILED to ${guestEmail}:`, err.message, err.code || ''));
+    }
+
+    return { ...summary, donationId, alreadyRecorded: false };
+};
+
+/** Browser-side confirmation for a guest donation: check Razorpay's signature, then record it. */
+const verifyGuestPayment = async (razorpayOrderId, razorpayPaymentId, razorpaySignature) => {
+    if (!razorpayOrderId || !razorpayPaymentId || !razorpaySignature) {
+        throw { status: 400, message: 'Missing payment verification data' };
+    }
+    const expectedSignature = crypto
+        .createHmac('sha256', process.env.RAZORPAY_KEY_SECRET)
+        .update(razorpayOrderId + '|' + razorpayPaymentId)
+        .digest('hex');
+    if (expectedSignature !== razorpaySignature) {
+        throw { status: 400, message: 'Payment verification failed' };
+    }
+
+    const result = await finaliseGuestDonation(razorpayOrderId, razorpayPaymentId, razorpaySignature);
+    if (!result) throw { status: 400, message: 'Payment verification failed' };
+    return result;
+};
+
 module.exports = {
     createOrder, verifyPayment, cancelPending,
+    createGuestOrder, verifyGuestPayment, finaliseGuestDonation,
     recordOfflineDonation, reverseDonation,
     buildDonationEmailOptions, streamTreeCertificate,
     treeCertificateFilename

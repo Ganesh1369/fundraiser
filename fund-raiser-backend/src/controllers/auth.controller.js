@@ -70,7 +70,7 @@ exports.login = async (req, res, next) => {
 // Passwordless email login (name + email)
 exports.emailLogin = async (req, res, next) => {
     try {
-        const { name, email, nameChoice } = req.body;
+        const { name, email, nameChoice, existingOnly } = req.body;
         if (!name || !email) {
             return res.status(400).json({ success: false, message: 'Please provide your name and email' });
         }
@@ -79,7 +79,11 @@ exports.emailLogin = async (req, res, next) => {
             return res.status(400).json({ success: false, message: 'Please enter a valid email address' });
         }
         const validChoice = nameChoice === 'new' || nameChoice === 'keep' ? nameChoice : undefined;
-        const result = await authService.emailLogin(name, email, validChoice);
+        const result = await authService.emailLogin(name, email, validChoice, { existingOnly: existingOnly === true });
+        // existingOnly + unknown email: nothing was created; the client sends them to /register.
+        if (result && result.notRegistered) {
+            return res.json({ success: true, notRegistered: true });
+        }
         // A nameConflict result means the client must ask the user which name to keep — no JWT yet.
         if (result && result.nameConflict) {
             return res.json({ success: true, nameConflict: true, data: result });

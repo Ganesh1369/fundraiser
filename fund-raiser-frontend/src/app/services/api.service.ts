@@ -19,9 +19,11 @@ export class ApiService {
         return this.http.post(`${this.apiUrl}/auth/login`, { email, password });
     }
 
-    emailLogin(name: string, email: string, nameChoice?: 'new' | 'keep'): Observable<any> {
+    /** existingOnly: sign in a known email, but never create an account (reply is { notRegistered: true }). */
+    emailLogin(name: string, email: string, nameChoice?: 'new' | 'keep', existingOnly = false): Observable<any> {
         const body: any = { name, email };
         if (nameChoice) body.nameChoice = nameChoice;
+        if (existingOnly) body.existingOnly = true;
         return this.http.post(`${this.apiUrl}/auth/email-login`, body);
     }
 
@@ -138,6 +140,17 @@ export class ApiService {
 
     verifyPayment(data: any): Observable<any> {
         return this.http.post(`${this.apiUrl}/donations/verify`, data, { headers: this.getHeaders() });
+    }
+
+    // Open /donate page: no login, so no auth header.
+    createGuestOrder(name: string, amount: number, email?: string): Observable<any> {
+        const body: any = { name, amount };
+        if (email) body.email = email;
+        return this.http.post(`${this.apiUrl}/donations/guest/create-order`, body);
+    }
+
+    verifyGuestPayment(data: { razorpayOrderId: string; razorpayPaymentId: string; razorpaySignature: string }): Observable<any> {
+        return this.http.post(`${this.apiUrl}/donations/guest/verify`, data);
     }
 
     cancelPendingDonation(donationId: string): Observable<any> {

@@ -14,7 +14,8 @@ const emailService = require('./email.service');
 const resolveAudience = async (filters = {}) => {
     const { eventId, projectId, userType, donorsOnly, pushOptedIn } = filters;
     const params = [];
-    const where = ['u.is_active = true'];
+    // Guest donors who gave no email carry a placeholder @guest.invalid address — never contact those.
+    const where = ['u.is_active = true', "u.email NOT LIKE '%@guest.invalid'"];
 
     if (userType) { where.push('u.user_type = ?'); params.push(userType); }
 
