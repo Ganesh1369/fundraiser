@@ -155,7 +155,7 @@ const sendCertificateApprovedEmail = async (to, name) => {
  * Send 80G certificate generated email (Phase 2.1 — auto-issued PDF cert).
  */
 const sendCertificateGeneratedEmail = async (to, name, pdfRelUrl, certificateNumber) => {
-    const downloadUrl = `${process.env.FRONTEND_URL || ''}/dashboard`;
+    const downloadUrl = `${process.env.APP_URL || 'http://localhost:4200'}/dashboard`;
     const mailOptions = {
         from: `"ICE Network" <${process.env.SMTP_FROM || process.env.SMTP_USER}>`,
         to,

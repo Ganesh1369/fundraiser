@@ -159,7 +159,7 @@ const getReferrals = async (userId, referralCode) => {
         referralPoints: parseInt(stats.referral_points),
         referralCount: parseInt(stats.referral_count),
         referralCode,
-        referralLink: `${process.env.FRONTEND_URL}/register?ref=${referralCode}`,
+        referralLink: `${process.env.APP_URL || 'http://localhost:4200'}/register?ref=${referralCode}`,
         recentReferrals,
         // Total raised through this code — the headline the referrer cares about.
         referralRaised: parseFloat(raisedResult.rows[0].total) || 0
