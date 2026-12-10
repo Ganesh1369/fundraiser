@@ -225,6 +225,35 @@ const sendLoginAcknowledgementEmail = async (to, name) => {
 };
 
 /**
+ * Welcome email for a newly registered account (the /register form).
+ * `referralCode` is shown so the new member can start sharing straight away.
+ */
+const sendWelcomeEmail = async (to, name, referralCode) => {
+    const safeName = String(name || 'Friend').replace(/[<>&"]/g, '');
+    const referralBlock = referralCode ? `
+            <div style="background: #f5f5f5; border-radius: 12px; padding: 16px 20px; margin: 0 0 20px; text-align: center;">
+                <p style="color: #737373; margin: 0 0 4px; font-size: 12px; text-transform: uppercase; letter-spacing: 1px;">Your referral code</p>
+                <p style="color: #171717; margin: 0; font-size: 20px; font-weight: 700; letter-spacing: 2px;">${referralCode}</p>
+            </div>` : '';
+    const mailOptions = {
+        from: `"ICE Network" <${process.env.SMTP_FROM || process.env.SMTP_USER}>`,
+        to,
+        subject: "Welcome to ICE Network",
+        html: emailWrapper(`
+            <p style="color: #525252; margin: 0 0 16px; font-size: 13px; text-align: center; text-transform: uppercase; letter-spacing: 1px; font-weight: 600;">Welcome</p>
+            <p style="color: #171717; font-size: 15px; margin: 0 0 4px;">Dear <strong>${safeName}</strong>,</p>
+            <p style="color: #525252; font-size: 14px; margin: 0 0 20px; line-height: 1.6;">Your ICE Network account is ready. Thank you for joining us. From your dashboard you can donate to plant trees, request your 80G tax receipt and follow the difference your support makes.</p>
+            <div style="background: #f0fdf4; border: 1px solid #dcfce7; border-radius: 12px; padding: 20px; text-align: center; margin: 0 0 20px;">
+                <p style="color: #16a34a; margin: 0; font-size: 16px; font-weight: 700;">You have signed up successfully</p>
+            </div>
+            ${referralBlock}
+            <p style="color: #737373; font-size: 13px; text-align: center; margin: 0;">If you did not create this account, please contact us at <strong style="color: #525252;">98404 71333</strong>.</p>
+        `)
+    };
+    return transporter.sendMail(mailOptions);
+};
+
+/**
  * Send a pre-rendered inner body inside the standard ICE shell.
  *
  * Used by the CSR enquiry module, whose message bodies are admin-editable and live in
@@ -250,6 +279,7 @@ module.exports = {
     sendWrappedEmail,
     sendOtpEmail,
     sendLoginAcknowledgementEmail,
+    sendWelcomeEmail,
     sendPasswordResetEmail,
     sendDonationConfirmationEmail,
     sendCertificateApprovedEmail,

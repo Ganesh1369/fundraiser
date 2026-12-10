@@ -82,11 +82,21 @@ export class DonateComponent implements OnInit {
         this.projectService.getBySlug('roots').subscribe({
             next: (res: any) => this.zone.run(() => {
                 const banners = res?.data?.banner_urls;
-                this.heroBanner = Array.isArray(banners) && banners.length ? banners[0] : null;
+                this.heroBanner = Array.isArray(banners) && banners.length ? this.sizedBanner(banners[0]) : null;
                 this.cdr.markForCheck();
             }),
             error: () => { /* no banner → plain gradient background */ }
         });
+    }
+
+    /**
+     * The stored banner is the full-resolution original (several MB). Unsplash can
+     * serve a screen-sized, compressed copy from the same URL, roughly a tenth of
+     * the download, so the page background appears much sooner.
+     */
+    private sizedBanner(url: string): string {
+        if (!/^https:\/\/images\.unsplash\.com\//.test(url) || url.includes('?')) return url;
+        return `${url}?auto=format&fit=crop&w=1600&q=65`;
     }
 
     formatCurrency(amount: number): string {

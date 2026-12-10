@@ -57,8 +57,8 @@
                             <lucide-icon name="heart" class="beat w-5 h-5"></lucide-icon>
                         </div>
                         <div class="min-w-0 flex-1">
-                            <h2 class="text-lg font-bold leading-tight m-0">Give any amount</h2>
-                            <p class="text-xs text-neutral-500 m-0">Just your name and the amount. No sign-up needed.</p>
+                            <h2 class="text-lg font-bold leading-tight m-0">Quick Donate</h2>
+                            <p class="text-xs text-neutral-500 m-0">Give any amount with just your name. No sign-up needed.</p>
                         </div>
                         <div class="hidden sm:inline-flex items-center gap-1 px-2 py-1 rounded-full bg-primary-50 text-[10px] text-primary-600 font-semibold whitespace-nowrap">
                             <lucide-icon name="shield-check" class="w-3.5 h-3.5"></lucide-icon>
@@ -131,8 +131,8 @@
                             <lucide-icon name="sprout" class="sway w-5 h-5"></lucide-icon>
                         </div>
                         <div class="min-w-0 flex-1">
-                            <h2 class="text-lg font-bold leading-tight m-0">Plant trees, get an 80G receipt</h2>
-                            <p class="text-xs text-neutral-500 m-0">Choose how many trees you would like to plant.</p>
+                            <h2 class="text-lg font-bold leading-tight m-0">Donate &amp; Claim 80G</h2>
+                            <p class="text-xs text-neutral-500 m-0">Donate to plant trees and claim your 80G tax receipt.</p>
                         </div>
                         <div class="hidden sm:inline-flex items-center gap-1 px-2 py-1 rounded-full bg-accent-50 text-[10px] text-accent font-semibold whitespace-nowrap">
                             <lucide-icon name="badge-check" class="w-3.5 h-3.5"></lucide-icon>
@@ -170,15 +170,16 @@
                         </div>
                         }
 
-                        <!-- What this route gives that the quick one does not -->
-                        <ul class="list-none p-0 m-0 rounded-xl bg-accent-50 border border-accent-100 divide-y divide-accent-100 text-xs text-neutral-700">
-                            <li class="flex items-center gap-2.5 px-3 py-2">
+                        <!-- What this route gives that the quick one does not. Grows to fill the card, so the gap
+                             above it (to the fields) and below it (to the button) stay equal. -->
+                        <ul class="flex-1 flex flex-col list-none p-0 m-0 rounded-xl bg-accent-50 border border-accent-100 divide-y divide-accent-100 text-xs text-neutral-700">
+                            <li class="flex-1 flex items-center gap-2.5 px-3 py-2.5">
                                 <lucide-icon name="receipt" class="w-4 h-4 shrink-0 text-accent"></lucide-icon>
-                                <span><strong class="text-accent">Need an 80G tax receipt?</strong> Continue here and request it right after you donate.</span>
+                                <span><strong class="text-accent">Claim your 80G tax receipt.</strong> Request it right after you donate.</span>
                             </li>
-                            <li class="flex items-center gap-2.5 px-3 py-2">
+                            <li class="flex-1 flex items-center gap-2.5 px-3 py-2.5">
                                 <lucide-icon name="award" class="w-4 h-4 shrink-0 text-accent"></lucide-icon>
-                                <span>A tree certificate in your name, sent by email.</span>
+                                <span><strong class="text-accent">Get a tree certificate</strong> in your name, sent by email.</span>
                             </li>
                         </ul>
 

@@ -723,9 +723,12 @@ const finaliseGuestDonation = async (razorpayOrderId, razorpayPaymentId, razorpa
     let order;
     let payment;
     try {
-        order = await razorpay.orders.fetch(razorpayOrderId);
+        // Both lookups at once: the donor is waiting on the thank-you popup.
+        [order, payment] = await Promise.all([
+            razorpay.orders.fetch(razorpayOrderId),
+            razorpay.payments.fetch(razorpayPaymentId)
+        ]);
         if (order?.notes?.flow !== 'guest') return null;
-        payment = await razorpay.payments.fetch(razorpayPaymentId);
     } catch (err) {
         const reason = err?.error?.description || err?.message || 'unknown error';
         console.error('Razorpay lookup failed for guest donation:', razorpayOrderId, reason);
@@ -768,7 +771,9 @@ const finaliseGuestDonation = async (razorpayOrderId, razorpayPaymentId, razorpa
         }
         if (!donor) {
             const userId = uuidv4();
-            const passwordHash = await bcrypt.hash(crypto.randomBytes(24).toString('hex'), 12);
+            // The password is 24 random bytes nobody ever sees, so a slow hash adds
+            // nothing here; a low cost keeps the donor from waiting on it.
+            const passwordHash = await bcrypt.hash(crypto.randomBytes(24).toString('hex'), 4);
             const referralCode = await generateReferralCodeUnique(client);
             const storedEmail = guestEmail || `guest-${crypto.randomBytes(8).toString('hex')}@${GUEST_EMAIL_DOMAIN}`;
             await client.query(

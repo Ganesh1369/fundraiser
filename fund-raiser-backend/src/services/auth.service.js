@@ -197,6 +197,11 @@ const registerUser = async (userData) => {
         { expiresIn: process.env.JWT_EXPIRES_IN || '7d' }
     );
 
+    // Welcome email, in the background: sign-up must not wait for or fail with the mail server.
+    emailService.sendWelcomeEmail(user.email, user.name, user.referral_code)
+        .then(info => console.log(`[welcome email] sent to ${user.email}, messageId=${info?.messageId || '?'}`))
+        .catch(err => console.warn(`[welcome email] FAILED to ${user.email}:`, err.message));
+
     return {
         user: {
             id: user.id,
@@ -330,12 +335,10 @@ const emailLogin = async (name, email, nameChoice, { existingOnly = false } = {}
         { expiresIn: process.env.JWT_EXPIRES_IN || '7d' }
     );
 
-    // Best-effort acknowledgement email — never block sign-in on email failure.
-    try {
-        await emailService.sendLoginAcknowledgementEmail(user.email, user.name);
-    } catch (err) {
-        console.warn('Login acknowledgement email failed:', err.message);
-    }
+    // Best-effort acknowledgement email, sent in the background: sign-in must not
+    // wait for the mail server (a send takes several seconds) or fail with it.
+    emailService.sendLoginAcknowledgementEmail(user.email, user.name)
+        .catch(err => console.warn('Login acknowledgement email failed:', err.message));
 
     return {
         user: {
