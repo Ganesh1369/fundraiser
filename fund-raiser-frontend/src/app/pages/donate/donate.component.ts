@@ -30,6 +30,8 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export class DonateComponent implements OnInit {
     // Banner comes from the ROOTS project; the page still works without it.
     heroBanner: string | null = null;
+    // False until the banner has downloaded (or failed), so it shows together with the cards.
+    ready = false;
 
     // ── Card 1: give any amount ─────────────────────────────────────────
     giveName = '';
@@ -75,11 +77,28 @@ export class DonateComponent implements OnInit {
         this.projectService.getBySlug('roots').subscribe({
             next: (res: any) => this.zone.run(() => {
                 const banners = res?.data?.banner_urls;
-                this.heroBanner = Array.isArray(banners) && banners.length ? this.sizedBanner(banners[0]) : null;
-                this.cdr.markForCheck();
+                if (Array.isArray(banners) && banners.length) this.loadBanner(this.sizedBanner(banners[0]));
+                else this.showPage(null);
             }),
-            error: () => { /* no banner → plain gradient background */ }
+            error: () => this.zone.run(() => this.showPage(null))
         });
+        // Never keep a donor waiting on a slow connection: carry on without the banner.
+        setTimeout(() => this.showPage(null), 5000);
+    }
+
+    private loadBanner(url: string): void {
+        const img = new Image();
+        img.onload = () => this.zone.run(() => this.showPage(url));
+        img.onerror = () => this.zone.run(() => this.showPage(null));
+        img.src = url;
+    }
+
+    /** Reveals the page once; a banner that arrives after that is ignored. */
+    private showPage(banner: string | null): void {
+        if (this.ready) return;
+        this.heroBanner = banner;
+        this.ready = true;
+        this.cdr.markForCheck();
     }
 
     /**

@@ -15,20 +15,21 @@
     to   { scale: 1.1; }
 }
 
-/* Entrance: fade up, staggered with --d. */
+/* Entrance: banner and content fade in as one, while the content slides up. */
+.page-in {
+    animation: backdrop-in 0.5s ease-out backwards;
+}
 .rise {
     animation: rise 0.7s cubic-bezier(0.22, 1, 0.36, 1) backwards;
-    animation-delay: var(--d, 0s);
 }
 @keyframes rise {
-    from { opacity: 0; translate: 0 24px; }
-    to   { opacity: 1; translate: 0 0; }
+    from { translate: 0 24px; }
+    to   { translate: 0 0; }
 }
 
-/* The "or" chip pops in once the cards have landed. */
+/* The "or" chip pops in with the cards. */
 .pop {
     animation: pop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
-    animation-delay: var(--d, 0s);
 }
 @keyframes pop {
     from { opacity: 0; scale: 0.4; }
@@ -131,6 +132,7 @@ button:hover .nudge {
 
 @media (prefers-reduced-motion: reduce) {
     .banner-drift,
+    .page-in,
     .rise,
     .pop,
     .beat,
