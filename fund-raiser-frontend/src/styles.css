@@ -33,6 +33,13 @@
   --color-accent-800: #243b53;
   --color-accent-900: #102a43;
 
+  /* Open donate page green */
+  --color-cta-50: #e9f8f3;
+  --color-cta-200: #a3dfce;
+  --color-cta: #00a37a;
+  --color-cta-600: #008564;
+  --color-cta-700: #006e53;
+
   /* Font */
   --font-sans: 'DM Sans', system-ui, -apple-system, sans-serif;
 
