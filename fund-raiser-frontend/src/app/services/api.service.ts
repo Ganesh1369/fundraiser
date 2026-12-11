@@ -143,10 +143,8 @@ export class ApiService {
     }
 
     // Open /donate page: no login, so no auth header.
-    createGuestOrder(name: string, amount: number, email?: string): Observable<any> {
-        const body: any = { name, amount };
-        if (email) body.email = email;
-        return this.http.post(`${this.apiUrl}/donations/guest/create-order`, body);
+    createGuestOrder(name: string, amount: number): Observable<any> {
+        return this.http.post(`${this.apiUrl}/donations/guest/create-order`, { name, amount });
     }
 
     verifyGuestPayment(data: { razorpayOrderId: string; razorpayPaymentId: string; razorpaySignature: string }): Observable<any> {

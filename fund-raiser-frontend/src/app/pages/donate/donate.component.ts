@@ -14,9 +14,8 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 /**
  * Open (no-login) donate page. Two ways to give, side by side on the ROOTS banner:
  *
- *  1. Give any amount — name + amount, email optional. Pays through Razorpay
- *     right here and ends in a thank-you popup; a receipt is mailed only when
- *     the donor chose to give an email.
+ *  1. Give any amount — name + amount only. Pays through Razorpay right here
+ *     and ends in a thank-you popup.
  *  2. Plant trees with an 80G receipt — name + email signs the donor in
  *     (passwordless, same as the login page) and continues to the full /dashboard.
  */
@@ -34,14 +33,12 @@ export class DonateComponent implements OnInit {
 
     // ── Card 1: give any amount ─────────────────────────────────────────
     giveName = '';
-    giveEmail = '';
     giveAmount: number | null = null;
     giveError = '';
     isPaying = false;
 
     // Thank-you popup, filled from the server's verified figures.
-    // receiptEmail is set only when the donor gave an email on the form.
-    thanks: { name: string; amount: number; paymentId: string; receiptEmail: string | null } | null = null;
+    thanks: { name: string; amount: number; paymentId: string } | null = null;
 
     // ── Card 2: trees + 80G ─────────────────────────────────────────────
     treeName = '';
@@ -67,16 +64,12 @@ export class DonateComponent implements OnInit {
         if (typeof window !== 'undefined' && localStorage.getItem('token')) {
             try { this.signedInName = JSON.parse(localStorage.getItem('user') || 'null')?.name || null; } catch { this.signedInName = null; }
         }
-        // Development only: /donate?preview=thanks (email given) or
-        // /donate?preview=thanks-noemail shows the thank-you popup with sample
-        // figures, so the design can be reviewed without making a payment.
+        // Development only: /donate?preview=thanks shows the thank-you popup with
+        // sample figures, so the design can be reviewed without making a payment.
         if (!environment.production && typeof window !== 'undefined') {
             const preview = new URLSearchParams(window.location.search).get('preview');
-            if (preview === 'thanks' || preview === 'thanks-noemail') {
-                this.thanks = {
-                    name: 'Soundarya', amount: 1000, paymentId: 'pay_SAMPLE12345678',
-                    receiptEmail: preview === 'thanks' ? 'soundarya@example.com' : null
-                };
+            if (preview === 'thanks') {
+                this.thanks = { name: 'Soundarya', amount: 1000, paymentId: 'pay_SAMPLE12345678' };
             }
         }
         this.projectService.getBySlug('roots').subscribe({
@@ -112,23 +105,19 @@ export class DonateComponent implements OnInit {
     give(): void {
         if (this.isPaying) return;
         const name = this.giveName.trim();
-        const email = this.giveEmail.trim();
         if (!name) { this.giveError = 'Please enter your name'; return; }
-        if (email && !EMAIL_RE.test(email)) { this.giveError = 'Please enter a valid email address, or leave it empty'; return; }
         if (!this.giveAmountValid) { this.giveError = 'Please enter the amount you would like to give'; return; }
 
         this.giveError = '';
         this.isPaying = true;
         const amount = Math.round(Number(this.giveAmount) * 100) / 100;
 
-        this.api.createGuestOrder(name, amount, email || undefined).subscribe({
+        this.api.createGuestOrder(name, amount).subscribe({
             next: (res: any) => this.zone.run(() => {
                 if (!res?.success) {
                     this.failGive(res?.message || 'Could not start the payment. Please try again.');
                     return;
                 }
-                const prefill: any = { name };
-                if (email) prefill.email = email;
                 const rzp = new Razorpay({
                     key: res.data.keyId,
                     amount: res.data.amount,
@@ -137,7 +126,7 @@ export class DonateComponent implements OnInit {
                     description: 'Donation · ROOTS',
                     order_id: res.data.orderId,
                     handler: (response: any) => this.zone.run(() => this.confirmGive(response)),
-                    prefill,
+                    prefill: { name },
                     theme: { color: '#22c55e' },
                     modal: {
                         ondismiss: () => this.zone.run(() => {
@@ -164,8 +153,7 @@ export class DonateComponent implements OnInit {
                     this.thanks = {
                         name: res.data.name,
                         amount: res.data.amount,
-                        paymentId: res.data.paymentId,
-                        receiptEmail: res.data.receiptEmail || null
+                        paymentId: res.data.paymentId
                     };
                     this.giveAmount = null;
                 } else {
