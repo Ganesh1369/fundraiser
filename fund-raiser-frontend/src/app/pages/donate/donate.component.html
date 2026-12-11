@@ -105,14 +105,14 @@
                         </ul>
 
                         <button type="submit" [disabled]="isPaying"
-                            class="shine mt-auto w-full py-3 bg-gradient-to-r from-primary to-primary-600 text-white text-sm font-semibold rounded-xl shadow-md hover:shadow-lg hover:brightness-105 disabled:opacity-50 disabled:cursor-not-allowed transition-all inline-flex items-center justify-center gap-2">
+                            class="mt-auto w-full py-3 bg-primary text-white text-sm font-semibold rounded-xl hover:bg-primary-600 disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center justify-center gap-2">
                             @if (isPaying) {
                             <span class="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"></span>
                             Opening payment…
                             } @else {
                             <lucide-icon name="heart" class="w-4 h-4"></lucide-icon>
                             Donate{{ giveAmountValid ? ' ' + formatCurrency(giveAmount!) : '' }}
-                            <lucide-icon name="arrow-right" class="nudge w-4 h-4"></lucide-icon>
+                            <lucide-icon name="arrow-right" class="w-4 h-4"></lucide-icon>
                             }
                         </button>
                     </form>
@@ -127,8 +127,8 @@
                             <lucide-icon name="sprout" class="sway w-5 h-5"></lucide-icon>
                         </div>
                         <div class="min-w-0 flex-1">
-                            <h2 class="text-lg font-bold leading-tight m-0">Donate &amp; Claim 80G</h2>
-                            <p class="text-xs text-neutral-500 m-0">Donate to plant trees and claim your 80G tax receipt.</p>
+                            <h2 class="text-lg font-bold leading-tight m-0">Donate, Monitor &amp; Claim&nbsp;80G</h2>
+                            <p class="text-xs text-neutral-500 m-0">Support tree planting and monitoring, and claim your 80G tax receipt.</p>
                         </div>
                         <div class="hidden sm:inline-flex items-center gap-1 px-2 py-1 rounded-full bg-accent-50 text-[10px] text-accent font-semibold whitespace-nowrap">
                             <lucide-icon name="badge-check" class="w-3.5 h-3.5"></lucide-icon>
@@ -180,14 +180,14 @@
                         </ul>
 
                         <button type="submit" [disabled]="isContinuing"
-                            style="--d: 3.5s" class="shine mt-auto w-full py-3 bg-gradient-to-r from-accent-600 to-accent-900 text-white text-sm font-semibold rounded-xl shadow-md hover:shadow-lg hover:brightness-110 disabled:opacity-50 disabled:cursor-not-allowed transition-all inline-flex items-center justify-center gap-2">
+                            class="mt-auto w-full py-3 bg-accent text-white text-sm font-semibold rounded-xl hover:bg-accent-600 disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center justify-center gap-2">
                             @if (isContinuing) {
                             <span class="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"></span>
                             Just a moment…
                             } @else {
                             <lucide-icon name="sprout" class="w-4 h-4"></lucide-icon>
-                            Donate a tree
-                            <lucide-icon name="arrow-right" class="nudge w-4 h-4"></lucide-icon>
+                            Donate
+                            <lucide-icon name="arrow-right" class="w-4 h-4"></lucide-icon>
                             }
                         </button>
                     </form>
@@ -222,7 +222,7 @@
         <p class="text-xs text-neutral-400 m-0 mb-5 break-all">Payment ID: {{ thanks.paymentId }}</p>
 
         <button type="button" (click)="closeThanks()"
-            class="w-full py-3 bg-gradient-to-r from-primary to-primary-600 text-white font-semibold rounded-xl shadow-md hover:brightness-105 transition-all text-sm">
+            class="w-full py-3 bg-primary text-white font-semibold rounded-xl hover:bg-primary-600 text-sm">
             Done
         </button>
     </div>

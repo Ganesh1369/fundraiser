@@ -58,45 +58,6 @@
     50%      { rotate: 7deg; }
 }
 
-/* A light sweep across the main buttons, repeating gently and on hover. */
-.shine {
-    position: relative;
-    overflow: hidden;
-}
-.shine::after {
-    content: '';
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    left: -60%;
-    width: 40%;
-    background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.35), transparent);
-    transform: skewX(-20deg);
-    animation: shine 4.5s ease-in-out infinite;
-    animation-delay: var(--d, 1.5s);
-    pointer-events: none;
-}
-.shine:hover::after {
-    animation-duration: 1.1s;
-    animation-delay: 0s;
-}
-.shine:disabled::after {
-    display: none;
-}
-@keyframes shine {
-    0%        { left: -60%; }
-    35%, 100% { left: 130%; }
-}
-
-/* The arrow nudges forward when its button is hovered. */
-.nudge {
-    display: inline-flex;
-    transition: translate 0.2s ease;
-}
-button:hover .nudge {
-    translate: 4px 0;
-}
-
 /* Popups: backdrop fades, panel springs in, the tick lands last with a ring. */
 .backdrop-in {
     animation: backdrop-in 0.25s ease-out backwards;
@@ -140,11 +101,7 @@ button:hover .nudge {
     .backdrop-in,
     .panel-in,
     .tick-in,
-    .tick-in::after,
-    .shine::after {
+    .tick-in::after {
         animation: none;
-    }
-    .nudge {
-        transition: none;
     }
 }
