@@ -159,7 +159,6 @@ interface Project {
                                  [ngClass]="heroBanner ? 'text-white/80' : 'text-neutral-500'">
                                 <lucide-icon name="users" class="w-3.5 h-3.5"></lucide-icon>
                                 <span>
-                                    <ng-container *ngIf="isTreeProject">{{ formatCurrency(project.stats.totalRaised) }} raised · </ng-container>
                                     {{ project.stats.donorCount }} {{ project.stats.donorCount === 1 ? 'person has' : 'people have' }} backed {{ project.name }}<ng-container *ngIf="backedSince"> since {{ backedSince }}</ng-container>
                                 </span>
                             </div>
@@ -312,8 +311,9 @@ interface Project {
 
             <!-- Stats -->
             <section class="max-w-6xl mx-auto px-5 mt-10">
-                <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
-                    <div class="bg-white rounded-2xl p-5 shadow-soft">
+                <div class="grid grid-cols-2 gap-4" [ngClass]="isTreeProject ? 'md:grid-cols-3' : 'md:grid-cols-4'">
+                    <!-- Amount raised is not shown on ROOTS -->
+                    <div *ngIf="!isTreeProject" class="bg-white rounded-2xl p-5 shadow-soft">
                         <div class="w-10 h-10 flex items-center justify-center bg-primary/10 rounded-xl mb-3">
                             <lucide-icon name="wallet" class="w-5 h-5 text-primary"></lucide-icon>
                         </div>
@@ -506,8 +506,8 @@ interface Project {
             <!-- Sticky mobile donate bar -->
             <div class="fixed bottom-0 inset-x-0 z-40 md:hidden bg-white border-t border-neutral-200 shadow-[0_-4px_20px_rgba(0,0,0,0.08)] px-4 py-3 flex items-center gap-3">
                 <div class="flex-1 min-w-0">
-                    <div class="text-xs text-neutral-500">Raised so far</div>
-                    <div class="text-sm font-bold text-accent truncate">{{ formatCurrency(project.stats.totalRaised) }} · {{ project.stats.donorCount }} donors</div>
+                    <div class="text-xs text-neutral-500">{{ isTreeProject ? 'Funded so far' : 'Raised so far' }}</div>
+                    <div class="text-sm font-bold text-accent truncate">{{ isTreeProject ? formatCount(project.stats.treesFunded) + ' trees' : formatCurrency(project.stats.totalRaised) }} · {{ project.stats.donorCount }} donors</div>
                 </div>
                 <button (click)="donate()" class="px-5 py-2.5 bg-primary text-white text-sm font-semibold rounded-xl hover:bg-primary-500 inline-flex items-center gap-1.5">
                     Donate <lucide-icon name="arrow-right" class="w-4 h-4"></lucide-icon>
