@@ -34,7 +34,7 @@
         <!-- Heading -->
         <div class="rise text-center mb-4">
             <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-semibold uppercase tracking-wider mb-2"
-                 [ngClass]="heroBanner ? 'bg-cta text-white' : 'bg-cta-50 text-cta-700'">
+                 [ngClass]="heroBanner ? 'bg-gradient-to-br from-cta-400 to-cta-600 text-white' : 'bg-cta-50 text-cta-700'">
                 <span class="w-1.5 h-1.5 rounded-full animate-pulse" [ngClass]="heroBanner ? 'bg-white' : 'bg-cta'"></span>
                 Project ROOTS
             </div>
@@ -59,7 +59,7 @@
             <section class="rise group relative bg-white rounded-3xl shadow-2xl ring-1 ring-white/40 text-accent flex flex-col overflow-hidden transition-transform duration-200 hover:-translate-y-1">
                 <div class="p-5 flex flex-col flex-1">
                     <div class="flex items-center gap-3 mb-3">
-                        <div class="w-11 h-11 shrink-0 rounded-2xl bg-cta text-white flex items-center justify-center shadow-md">
+                        <div class="w-11 h-11 shrink-0 rounded-2xl bg-gradient-to-br from-cta-400 to-cta-600 text-white flex items-center justify-center shadow-md">
                             <lucide-icon name="heart" class="beat w-5 h-5"></lucide-icon>
                         </div>
                         <div class="min-w-0 flex-1">
@@ -91,7 +91,7 @@
                         <div>
                             <label for="give-amount" class="block text-xs font-semibold text-neutral-600 mb-1">Amount</label>
                             <div class="flex items-stretch rounded-xl border-2 border-cta-200 bg-cta-50 overflow-hidden focus-within:border-cta focus-within:ring-2 focus-within:ring-cta/15 transition-all">
-                                <span class="px-4 flex items-center bg-cta text-white text-lg font-bold">₹</span>
+                                <span class="px-4 flex items-center bg-gradient-to-br from-cta-400 to-cta-600 text-white text-lg font-bold">₹</span>
                                 <input id="give-amount" type="number" inputmode="decimal" min="1" step="1"
                                     class="w-full px-3 py-2.5 bg-transparent border-0 text-xl font-bold text-accent placeholder:text-sm placeholder:font-medium placeholder:text-neutral-400 focus:ring-0 focus:outline-none"
                                     placeholder="Enter any amount" [(ngModel)]="giveAmount" name="giveAmount">
@@ -105,7 +105,7 @@
                         </ul>
 
                         <button type="submit" [disabled]="isPaying"
-                            class="mt-auto w-full py-3 bg-cta text-white text-sm font-semibold rounded-xl hover:bg-cta-600 disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center justify-center gap-2">
+                            class="mt-auto w-full py-3 bg-gradient-to-br from-cta-400 to-cta-600 text-white text-sm font-semibold rounded-xl shadow-md shadow-cta/25 hover:from-cta hover:to-cta-700 disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center justify-center gap-2">
                             @if (isPaying) {
                             <span class="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"></span>
                             Opening payment…
@@ -123,7 +123,7 @@
             <section class="rise group relative bg-white rounded-3xl shadow-2xl ring-1 ring-white/40 text-accent flex flex-col overflow-hidden transition-transform duration-200 hover:-translate-y-1">
                 <div class="p-5 flex flex-col flex-1">
                     <div class="flex items-center gap-3 mb-3">
-                        <div class="w-11 h-11 shrink-0 rounded-2xl bg-cta text-white flex items-center justify-center shadow-md">
+                        <div class="w-11 h-11 shrink-0 rounded-2xl bg-gradient-to-br from-cta-400 to-cta-600 text-white flex items-center justify-center shadow-md">
                             <lucide-icon name="sprout" class="sway w-5 h-5"></lucide-icon>
                         </div>
                         <div class="min-w-0 flex-1">
@@ -168,19 +168,19 @@
 
                         <!-- What this route gives that the quick one does not. Grows to fill the card, so the gap
                              above it (to the fields) and below it (to the button) stay equal. -->
-                        <ul class="flex-1 flex flex-col list-none p-0 m-0 rounded-xl bg-accent-50 border border-accent-100 divide-y divide-accent-100 text-xs text-neutral-700">
+                        <ul class="flex-1 flex flex-col list-none p-0 m-0 rounded-xl bg-cta-50 border border-cta-100 divide-y divide-cta-100 text-xs text-neutral-700">
                             <li class="flex-1 flex items-center gap-2.5 px-3 py-2.5">
-                                <lucide-icon name="receipt" class="w-4 h-4 shrink-0 text-accent"></lucide-icon>
+                                <lucide-icon name="receipt" class="w-4 h-4 shrink-0 text-cta-700"></lucide-icon>
                                 <span><strong class="text-accent">Claim your 80G tax receipt.</strong> Request it right after you donate.</span>
                             </li>
                             <li class="flex-1 flex items-center gap-2.5 px-3 py-2.5">
-                                <lucide-icon name="award" class="w-4 h-4 shrink-0 text-accent"></lucide-icon>
+                                <lucide-icon name="award" class="w-4 h-4 shrink-0 text-cta-700"></lucide-icon>
                                 <span><strong class="text-accent">Get a tree certificate</strong> in your name, sent by email.</span>
                             </li>
                         </ul>
 
                         <button type="submit" [disabled]="isContinuing"
-                            class="mt-auto w-full py-3 bg-cta text-white text-sm font-semibold rounded-xl hover:bg-cta-600 disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center justify-center gap-2">
+                            class="mt-auto w-full py-3 bg-gradient-to-br from-cta-400 to-cta-600 text-white text-sm font-semibold rounded-xl shadow-md shadow-cta/25 hover:from-cta hover:to-cta-700 disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center justify-center gap-2">
                             @if (isContinuing) {
                             <span class="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"></span>
                             Just a moment…
