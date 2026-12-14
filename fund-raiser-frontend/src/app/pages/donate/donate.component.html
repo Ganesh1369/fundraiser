@@ -64,7 +64,7 @@
                         </div>
                         <div class="min-w-0 flex-1">
                             <h2 class="text-lg font-bold leading-tight m-0">Quick Donate</h2>
-                            <p class="text-xs text-neutral-500 m-0">Give any amount with just your name. No sign-up needed.</p>
+                            <p class="text-xs text-neutral-500 m-0">Make a quick donation.</p>
                         </div>
                         <div class="hidden sm:inline-flex items-center gap-1 px-2 py-1 rounded-full bg-cta-50 text-[10px] text-cta-700 font-semibold whitespace-nowrap">
                             <lucide-icon name="shield-check" class="w-3.5 h-3.5"></lucide-icon>
@@ -94,14 +94,14 @@
                                 <span class="px-4 flex items-center bg-gradient-to-br from-cta-400 to-cta-600 text-white text-lg font-bold">₹</span>
                                 <input id="give-amount" type="number" inputmode="decimal" min="1" step="1"
                                     class="w-full px-3 py-2.5 bg-transparent border-0 text-xl font-bold text-accent placeholder:text-sm placeholder:font-medium placeholder:text-neutral-400 focus:ring-0 focus:outline-none"
-                                    placeholder="Enter any amount" [(ngModel)]="giveAmount" name="giveAmount">
+                                    placeholder="Enter amount" [(ngModel)]="giveAmount" name="giveAmount">
                             </div>
                         </div>
 
                         <ul class="flex flex-wrap gap-x-4 gap-y-1 list-none p-0 m-0 text-[11px] text-neutral-600">
                             <li class="inline-flex items-center gap-1"><lucide-icon name="check" class="w-3.5 h-3.5 text-cta-700"></lucide-icon>No account needed</li>
-                            <li class="inline-flex items-center gap-1"><lucide-icon name="check" class="w-3.5 h-3.5 text-cta-700"></lucide-icon>Any amount welcome</li>
                             <li class="inline-flex items-center gap-1"><lucide-icon name="check" class="w-3.5 h-3.5 text-cta-700"></lucide-icon>Done in under a minute</li>
+                            <li class="inline-flex items-center gap-1"><lucide-icon name="check" class="w-3.5 h-3.5 text-cta-700"></lucide-icon>Instant confirmation</li>
                         </ul>
 
                         <button type="submit" [disabled]="isPaying"
@@ -127,12 +127,12 @@
                             <lucide-icon name="sprout" class="sway w-5 h-5"></lucide-icon>
                         </div>
                         <div class="min-w-0 flex-1">
-                            <h2 class="text-lg font-bold leading-tight m-0">Donate, Monitor &amp; Claim&nbsp;80G</h2>
-                            <p class="text-xs text-neutral-500 m-0">Support tree planting and monitoring, and claim your 80G tax receipt.</p>
+                            <h2 class="text-lg font-bold leading-tight m-0">Donate&nbsp;<span class="text-cta-600 px-0.5" aria-hidden="true">&middot;</span> Name&nbsp;<span class="text-cta-600 px-0.5" aria-hidden="true">&middot;</span> Monitor</h2>
+                            <p class="text-xs text-neutral-500 m-0">Donate a tree, give it a name and monitor its growth.</p>
                         </div>
                         <div class="hidden sm:inline-flex items-center gap-1 px-2 py-1 rounded-full bg-cta-50 text-[10px] text-cta-700 font-semibold whitespace-nowrap">
-                            <lucide-icon name="badge-check" class="w-3.5 h-3.5"></lucide-icon>
-                            80G ELIGIBLE
+                            <lucide-icon name="award" class="w-3.5 h-3.5"></lucide-icon>
+                            CERTIFICATE
                         </div>
                     </div>
 
