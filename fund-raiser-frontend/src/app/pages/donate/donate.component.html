@@ -98,6 +98,20 @@
                             </div>
                         </div>
 
+                        <!-- Tap-to-fill amounts; any amount can still be typed above -->
+                        <div class="grid grid-cols-4 gap-2" role="group" aria-label="Choose an amount">
+                            @for (a of quickAmounts; track a) {
+                            <button type="button" (click)="giveAmount = a; giveError = ''"
+                                [attr.aria-pressed]="giveAmount === a"
+                                class="py-2 rounded-xl border text-sm font-semibold transition-colors"
+                                [ngClass]="giveAmount === a
+                                    ? 'bg-gradient-to-br from-cta-400 to-cta-600 border-cta-600 text-white shadow-sm'
+                                    : 'bg-white border-neutral-200 text-accent hover:border-cta hover:bg-cta-50'">
+                                {{ formatCurrency(a) }}
+                            </button>
+                            }
+                        </div>
+
                         <ul class="flex flex-wrap gap-x-4 gap-y-1 list-none p-0 m-0 text-[11px] text-neutral-600">
                             <li class="inline-flex items-center gap-1"><lucide-icon name="check" class="w-3.5 h-3.5 text-cta-700"></lucide-icon>No account needed</li>
                             <li class="inline-flex items-center gap-1"><lucide-icon name="check" class="w-3.5 h-3.5 text-cta-700"></lucide-icon>Done in under a minute</li>
@@ -128,7 +142,7 @@
                         </div>
                         <div class="min-w-0 flex-1">
                             <h2 class="text-lg font-bold leading-tight m-0">Donate&nbsp;<span class="text-cta-600 px-0.5" aria-hidden="true">&middot;</span> Name&nbsp;<span class="text-cta-600 px-0.5" aria-hidden="true">&middot;</span> Monitor</h2>
-                            <p class="text-xs text-neutral-500 m-0">Donate a tree, give it a name and monitor its growth.</p>
+                            <p class="text-xs text-neutral-500 m-0">Donate a tree, give it a name, and monitor its growth online.</p>
                         </div>
                         <div class="hidden sm:inline-flex items-center gap-1 px-2 py-1 rounded-full bg-cta-50 text-[10px] text-cta-700 font-semibold whitespace-nowrap">
                             <lucide-icon name="award" class="w-3.5 h-3.5"></lucide-icon>
@@ -169,6 +183,14 @@
                         <!-- What this route gives that the quick one does not. Grows to fill the card, so the gap
                              above it (to the fields) and below it (to the button) stay equal. -->
                         <ul class="flex-1 flex flex-col list-none p-0 m-0 rounded-xl bg-cta-50 border border-cta-100 divide-y divide-cta-100 text-xs text-neutral-700">
+                            <li class="flex-1 flex items-center gap-2.5 px-3 py-2.5">
+                                <lucide-icon name="tag" class="w-4 h-4 shrink-0 text-cta-700"></lucide-icon>
+                                <span><strong class="text-accent">Name the tree you donate.</strong> Give it any name you like.</span>
+                            </li>
+                            <li class="flex-1 flex items-center gap-2.5 px-3 py-2.5">
+                                <lucide-icon name="trending-up" class="w-4 h-4 shrink-0 text-cta-700"></lucide-icon>
+                                <span><strong class="text-accent">Monitor its growth digitally.</strong> Follow your tree's progress from your account.</span>
+                            </li>
                             <li class="flex-1 flex items-center gap-2.5 px-3 py-2.5">
                                 <lucide-icon name="receipt" class="w-4 h-4 shrink-0 text-cta-700"></lucide-icon>
                                 <span><strong class="text-accent">Claim your 80G tax receipt.</strong> Request it right after you donate.</span>
