@@ -36,7 +36,6 @@ export class DonateComponent implements OnInit {
     // ── Card 1: give any amount ─────────────────────────────────────────
     giveName = '';
     giveAmount: number | null = null;
-    readonly quickAmounts = [500, 1000, 2000, 5000];
     giveError = '';
     isPaying = false;
 

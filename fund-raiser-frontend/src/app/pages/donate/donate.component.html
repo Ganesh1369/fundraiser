@@ -98,20 +98,6 @@
                             </div>
                         </div>
 
-                        <!-- Tap-to-fill amounts; any amount can still be typed above -->
-                        <div class="grid grid-cols-4 gap-2" role="group" aria-label="Choose an amount">
-                            @for (a of quickAmounts; track a) {
-                            <button type="button" (click)="giveAmount = a; giveError = ''"
-                                [attr.aria-pressed]="giveAmount === a"
-                                class="py-2 rounded-xl border text-sm font-semibold transition-colors"
-                                [ngClass]="giveAmount === a
-                                    ? 'bg-gradient-to-br from-cta-400 to-cta-600 border-cta-600 text-white shadow-sm'
-                                    : 'bg-white border-neutral-200 text-accent hover:border-cta hover:bg-cta-50'">
-                                {{ formatCurrency(a) }}
-                            </button>
-                            }
-                        </div>
-
                         <ul class="flex flex-wrap gap-x-4 gap-y-1 list-none p-0 m-0 text-[11px] text-neutral-600">
                             <li class="inline-flex items-center gap-1"><lucide-icon name="check" class="w-3.5 h-3.5 text-cta-700"></lucide-icon>No account needed</li>
                             <li class="inline-flex items-center gap-1"><lucide-icon name="check" class="w-3.5 h-3.5 text-cta-700"></lucide-icon>Done in under a minute</li>
