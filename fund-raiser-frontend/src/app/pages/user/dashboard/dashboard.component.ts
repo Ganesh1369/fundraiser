@@ -27,6 +27,7 @@ interface Donation {
     paymentId?: string;
     request80g?: boolean;
     projectId?: string | null;
+    numTrees?: number | null;
     certificateStatus?: string | null;
 }
 
@@ -598,19 +599,25 @@ export class DashboardComponent implements OnInit, OnDestroy {
     retryDonation(d: Donation): void {
         if (!d || d.amount < 1) return;
         if (d.status !== 'failed' && d.status !== 'pending') return;
-        // For a pending row (Razorpay dismissed), mark it failed first so the
-        // dashboard doesn't end up with stacked duplicate pending entries.
-        // The follow-up startDonationFlow runs regardless of the cancel outcome
-        // so a slow/failing cancel call doesn't block the user from retrying.
-        const launch = () => this.startDonationFlow(d.amount, !!d.request80g, d.projectId || null);
-        if (d.status === 'pending') {
-            this.api.cancelPendingDonation(d.id).subscribe({
-                next: () => launch(),
-                error: () => launch()
-            });
-        } else {
-            launch();
-        }
+        // Clear the old row first so the dashboard doesn't stack up duplicate entries.
+        // The server checks Razorpay before doing that: if this donation was in fact
+        // paid, it is completed and we must not open a second payment.
+        const launch = () => this.startDonationFlow(d.amount, !!d.request80g, d.projectId || null, d.numTrees || null);
+        this.isLoading = true;
+        this.api.cancelPendingDonation(d.id).subscribe({
+            next: (res: any) => this.zone.run(() => {
+                if (res?.data?.alreadyPaid) {
+                    this.isLoading = false;
+                    this.toast.success('Good news: this donation was already paid. Nothing more to pay.');
+                    this.loadDashboardData();
+                    this.cdr.detectChanges();
+                    return;
+                }
+                launch();
+            }),
+            // A failing check must not stop the donor from trying again.
+            error: () => this.zone.run(() => launch())
+        });
     }
 
     private startDonationFlow(amount: number, request80g: boolean, projectId: string | null, numTrees: number | null = null): void {

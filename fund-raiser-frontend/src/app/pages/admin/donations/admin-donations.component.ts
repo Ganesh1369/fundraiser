@@ -36,6 +36,17 @@ interface Donation {
     referrer_name?: string;
 }
 
+interface ReconcileEntry { name: string; amount: number; paymentId: string; paidAt: string | null; }
+
+interface ReconcileReport {
+    checked: number;
+    corrected: ReconcileEntry[];   // were pending/failed, now completed
+    recovered: ReconcileEntry[];   // /donate gifts that had no record
+    unmatched: ReconcileEntry[];   // paid, but no record to correct
+    notFound: number;
+    errors: number;
+}
+
 interface ExportColumn {
     key: string;
     label: string;
@@ -137,6 +148,17 @@ export class AdminDonationsComponent implements OnInit {
     reverseReason = '';
     reverseSubmitting = false;
     reverseError: string | null = null;
+
+    // "Check with Razorpay" state
+    reconciling = false;
+    reconcileReport: ReconcileReport | null = null;
+    reconcileError: string | null = null;
+
+    // "Resend receipt" state
+    receiptTarget: Donation | null = null;
+    receiptSending = false;
+    receiptError: string | null = null;
+    receiptNotice: string | null = null;
 
     // Custom download modal state
     showCustomDownloadModal = false;
@@ -424,6 +446,67 @@ export class AdminDonationsComponent implements OnInit {
                 this.cdr.detectChanges();
             }
         });
+    }
+
+    // ── Check with Razorpay ──────────────────────────────────────────────
+    checkWithRazorpay(): void {
+        if (this.reconciling) return;
+        this.reconciling = true;
+        this.reconcileReport = null;
+        this.reconcileError = null;
+        this.api.reconcileDonations().subscribe({
+            next: (res: any) => {
+                this.reconciling = false;
+                this.reconcileReport = res?.data || null;
+                this.loadDonations(this.pagination.page);
+                this.cdr.detectChanges();
+            },
+            error: (err: any) => {
+                this.reconciling = false;
+                this.reconcileError = err?.error?.message || 'Could not check with Razorpay. Please try again.';
+                this.cdr.detectChanges();
+            }
+        });
+    }
+
+    get reconcileFixed(): ReconcileEntry[] {
+        return this.reconcileReport ? [...this.reconcileReport.corrected, ...this.reconcileReport.recovered] : [];
+    }
+
+    // ── Resend receipt ───────────────────────────────────────────────────
+    openReceiptModal(donation: Donation): void {
+        this.receiptTarget = donation;
+        this.receiptError = null;
+        this.receiptNotice = null;
+    }
+
+    closeReceiptModal(): void {
+        if (this.receiptSending) return;
+        this.receiptTarget = null;
+    }
+
+    sendReceipt(): void {
+        if (!this.receiptTarget || this.receiptSending) return;
+        this.receiptSending = true;
+        this.receiptError = null;
+        this.api.resendDonationReceipt(this.receiptTarget.id).subscribe({
+            next: (res: any) => {
+                this.receiptSending = false;
+                this.receiptTarget = null;
+                this.receiptNotice = `Receipt sent to ${res?.data?.sentTo}${res?.data?.certificateAttached ? ', with the tree certificate attached' : ''}.`;
+                this.cdr.detectChanges();
+            },
+            error: (err: any) => {
+                this.receiptSending = false;
+                this.receiptError = err?.error?.message || 'The receipt could not be sent';
+                this.cdr.detectChanges();
+            }
+        });
+    }
+
+    /** Placeholder addresses are given to donors who left no email. */
+    canEmail(donation: Donation): boolean {
+        return !!donation.user_email && !donation.user_email.endsWith('@guest.invalid');
     }
 
     referenceOf(donation: Donation): string {

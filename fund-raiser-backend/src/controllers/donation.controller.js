@@ -15,8 +15,8 @@ exports.createOrder = async (req, res, next) => {
     }
 };
 
-// Cancel a still-pending donation (e.g. user dismissed Razorpay and wants to retry).
-// Marks status='failed' so the row stops cluttering the dashboard as "Pending".
+// Clear an unpaid donation before a retry. Returns alreadyPaid when Razorpay shows it
+// was in fact paid, in which case the dashboard must not start another payment.
 exports.cancelPending = async (req, res, next) => {
     try {
         const { donationId } = req.body;

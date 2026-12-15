@@ -13,6 +13,12 @@
     margin: 0;
 }
 
+.header-actions {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
 /* ===== Filters ===== */
 .filters {
     display: flex;
@@ -190,6 +196,17 @@
     background: transparent;
     transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
     line-height: 1;
+}
+
+.action-btn-neutral {
+    color: #404040;
+    background: #F5F5F5;
+    border-color: #E5E5E5;
+    margin-right: 6px;
+}
+
+.action-btn-neutral:hover {
+    background: #E5E5E5;
 }
 
 .action-btn-danger {
@@ -411,6 +428,16 @@
 .notice-error {
     background: rgba(234, 67, 53, 0.1);
     color: #EA4335;
+}
+
+.notice-list {
+    margin: 6px 0 0;
+    padding-left: 18px;
+    list-style: disc;
+}
+
+.notice-sub {
+    margin-top: 8px;
 }
 
 .reverse-summary {

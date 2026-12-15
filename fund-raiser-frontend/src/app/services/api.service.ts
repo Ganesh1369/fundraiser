@@ -190,6 +190,15 @@ export class ApiService {
         );
     }
 
+    /** Record donations that Razorpay shows as paid but we still have as unpaid. */
+    reconcileDonations(): Observable<any> {
+        return this.http.post(`${this.apiUrl}/admin/donations/reconcile`, {}, { headers: this.getHeaders(true) });
+    }
+
+    resendDonationReceipt(donationId: string): Observable<any> {
+        return this.http.post(`${this.apiUrl}/admin/donations/${donationId}/resend-receipt`, {}, { headers: this.getHeaders(true) });
+    }
+
     lookupDonor(email: string, phone: string): Observable<any> {
         const params = new URLSearchParams();
         if (email) params.append('email', email);

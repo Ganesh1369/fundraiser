@@ -102,7 +102,7 @@ interface Project {
                     </a>
                     <div class="flex items-center gap-2 sm:gap-3">
                         <a href="#about" *ngIf="project.description"   (click)="scrollTo($event, 'about')"   class="hidden md:inline text-sm font-medium text-neutral-600 hover:text-accent no-underline cursor-pointer">About</a>
-                        <a href="#impact" *ngIf="project.accomplishments.length > 0"  (click)="scrollTo($event, 'impact')"  class="hidden md:inline text-sm font-medium text-neutral-600 hover:text-accent no-underline cursor-pointer">Impact</a>
+                        <a href="#impact" *ngIf="!isTreeProject && project.accomplishments.length > 0"  (click)="scrollTo($event, 'impact')"  class="hidden md:inline text-sm font-medium text-neutral-600 hover:text-accent no-underline cursor-pointer">Impact</a>
                         <a href="#events" *ngIf="project.relatedEvents.length"  (click)="scrollTo($event, 'events')" class="hidden md:inline text-sm font-medium text-neutral-600 hover:text-accent no-underline cursor-pointer">Events</a>
                         <button (click)="share()" class="relative px-3 sm:px-4 py-2 border border-neutral-200 text-neutral-700 text-sm font-medium rounded-xl hover:border-primary hover:text-primary inline-flex items-center gap-1.5">
                             <lucide-icon name="share-2" class="w-4 h-4"></lucide-icon>
@@ -385,8 +385,8 @@ interface Project {
                 </div>
             </section>
 
-            <!-- Accomplishments -->
-            <section id="impact" *ngIf="project.accomplishments.length > 0" class="max-w-6xl mx-auto px-5 mt-10 scroll-mt-20">
+            <!-- Accomplishments (hidden on ROOTS) -->
+            <section id="impact" *ngIf="!isTreeProject && project.accomplishments.length > 0" class="max-w-6xl mx-auto px-5 mt-10 scroll-mt-20">
                 <div class="flex items-center justify-between mb-4">
                     <h2 class="text-lg font-bold text-accent m-0">Our impact so far</h2>
                     <a *ngIf="project.accomplishments.length > 3"

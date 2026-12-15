@@ -1,10 +1,54 @@
 <header class="admin-header">
     <h1>Donations</h1>
-    <button class="btn btn-primary" (click)="openOfflineModal()">
-        <lucide-icon name="plus" class="w-4 h-4"></lucide-icon>
-        Record Offline Donation
-    </button>
+    <div class="header-actions">
+        <button class="btn btn-secondary" (click)="checkWithRazorpay()" [disabled]="reconciling"
+            title="Find donations that were paid on Razorpay but not recorded here, and record them">
+            <lucide-icon name="refresh-cw" class="w-4 h-4" [class.animate-spin]="reconciling"></lucide-icon>
+            {{ reconciling ? 'Checking…' : 'Check with Razorpay' }}
+        </button>
+        <button class="btn btn-primary" (click)="openOfflineModal()">
+            <lucide-icon name="plus" class="w-4 h-4"></lucide-icon>
+            Record Offline Donation
+        </button>
+    </div>
 </header>
+
+@if (receiptNotice) {
+<div class="notice notice-success" role="status">{{ receiptNotice }}</div>
+}
+@if (reconcileError) {
+<div class="notice notice-error" role="alert">{{ reconcileError }}</div>
+}
+@if (reconcileReport; as r) {
+<div class="notice notice-info" role="status">
+    <strong>Checked {{ r.checked }} unpaid {{ r.checked === 1 ? 'donation' : 'donations' }} with Razorpay.</strong>
+    @if (reconcileFixed.length === 0) {
+        No missed payments found.
+    } @else {
+        {{ reconcileFixed.length }} had been paid and {{ reconcileFixed.length === 1 ? 'is' : 'are' }} now recorded.
+        Donors with an email address are being sent their receipt.
+        <ul class="notice-list">
+            @for (f of reconcileFixed; track f.paymentId) {
+            <li>{{ f.name }} · {{ formatCurrency(f.amount) }}@if (f.paidAt) { · {{ formatDate(f.paidAt) }}} · {{ f.paymentId }}</li>
+            }
+        </ul>
+    }
+    @if (r.unmatched.length > 0) {
+        <div class="notice-sub">Paid on Razorpay in the last 30 days, but with no donation here. Please look into these:</div>
+        <ul class="notice-list">
+            @for (f of r.unmatched; track f.paymentId) {
+            <li>{{ f.name }} · {{ formatCurrency(f.amount) }}@if (f.paidAt) { · {{ formatDate(f.paidAt) }}} · {{ f.paymentId }}</li>
+            }
+        </ul>
+    }
+    @if (r.notFound > 0) {
+        <div class="notice-sub">{{ r.notFound }} could not be found in this Razorpay account, for example old test payments.</div>
+    }
+    @if (r.errors > 0) {
+        <div class="notice-sub"><strong>{{ r.errors }} could not be checked.</strong> Please try again in a few minutes.</div>
+    }
+</div>
+}
 
 <div class="filters">
     <div class="filter-group">
@@ -87,6 +131,12 @@
                     <td>{{ formatDate(donation.created_at) }}</td>
                     <td class="actions-cell">
                         @if (donation.status === 'completed') {
+                            @if (canEmail(donation)) {
+                            <button class="action-btn action-btn-neutral" (click)="openReceiptModal(donation)" title="Email the donation receipt again">
+                                <lucide-icon name="mail" class="w-3.5 h-3.5"></lucide-icon>
+                                <span>Resend receipt</span>
+                            </button>
+                            }
                             <button class="action-btn action-btn-danger" (click)="openReverseModal(donation)" title="Reverse this donation">
                                 <lucide-icon name="rotate-ccw" class="w-3.5 h-3.5"></lucide-icon>
                                 <span>Reverse</span>
@@ -346,6 +396,38 @@
             <button class="btn btn-primary" (click)="downloadCustom()" [disabled]="customDownloadInFlight || selectedColumnKeys.size === 0">
                 <lucide-icon name="download" class="w-4 h-4"></lucide-icon>
                 {{ customDownloadInFlight ? 'Preparing…' : 'Download Excel' }}
+            </button>
+        </div>
+    </div>
+</div>
+}
+
+<!-- ═══════════ Resend receipt modal ═══════════ -->
+@if (receiptTarget) {
+<div class="modal-backdrop" (click)="closeReceiptModal()">
+    <div class="modal-panel modal-panel-sm" (click)="$event.stopPropagation()">
+        <div class="modal-header">
+            <h2>Resend receipt</h2>
+            <button class="btn-icon" (click)="closeReceiptModal()">
+                <lucide-icon name="x" class="w-5 h-5"></lucide-icon>
+            </button>
+        </div>
+        <div class="modal-body">
+            <p class="reverse-summary">
+                <strong>{{ receiptTarget.user_name }}</strong> · {{ formatCurrency(receiptTarget.amount) }}
+                <br />
+                <span class="text-neutral-500">{{ formatDate(receiptTarget.created_at) }} · {{ referenceOf(receiptTarget) }}</span>
+            </p>
+            <p>The donation receipt{{ receiptTarget.num_trees ? ' and tree certificate' : '' }} will be emailed to
+                <strong>{{ receiptTarget.user_email }}</strong>.</p>
+            @if (receiptError) {
+                <div class="notice notice-error">{{ receiptError }}</div>
+            }
+        </div>
+        <div class="modal-footer">
+            <button class="btn btn-secondary" (click)="closeReceiptModal()" [disabled]="receiptSending">Cancel</button>
+            <button class="btn btn-primary" (click)="sendReceipt()" [disabled]="receiptSending">
+                {{ receiptSending ? 'Sending…' : 'Send receipt' }}
             </button>
         </div>
     </div>

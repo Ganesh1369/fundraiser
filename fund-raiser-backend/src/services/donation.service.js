@@ -140,50 +140,67 @@ const createOrder = async (userId, userName, amount, request80g = false, purpose
     };
 };
 
+const PAN_RE = /^[A-Z]{5}[0-9]{4}[A-Z]$/i;
+
 /**
- * Verify payment and send confirmation email
+ * Mark a donation as paid. This is the only place a Razorpay donation row becomes
+ * 'completed': the browser's verify call, the payment.captured webhook, Retry and the
+ * admin "Check with Razorpay" button all come through here.
+ *
+ * Safe to call more than once for the same payment. The row is locked, and only the
+ * call that actually changes it awards referral points, creates the 80G request and
+ * sends the receipt. A 'failed' row can still be completed (first attempt failed, the
+ * next one on the same order went through); reversed and refunded rows are left alone.
+ *
+ * The caller must already have proof of payment (valid signature, or Razorpay says captured).
+ *
+ * @returns {Promise<{found: boolean, changed?: boolean, status?: string, donationId?: string, amount?: number, donorName?: string}>}
  */
-const verifyPayment = async (userId, userName, razorpayOrderId, razorpayPaymentId, razorpaySignature) => {
-    if (!razorpayOrderId || !razorpayPaymentId || !razorpaySignature) {
-        throw { status: 400, message: 'Missing payment verification data' };
-    }
-
-    // Verify signature
-    const sign = razorpayOrderId + '|' + razorpayPaymentId;
-    const expectedSignature = crypto
-        .createHmac('sha256', process.env.RAZORPAY_KEY_SECRET)
-        .update(sign)
-        .digest('hex');
-
-    if (expectedSignature !== razorpaySignature) {
-        throw { status: 400, message: 'Payment verification failed' };
-    }
+const completeDonation = async ({ orderId, paymentId, signature = null, method = 'razorpay', paidAt = null, userId = null }) => {
+    // razorpay_order_id has no index, so find the id first and lock just that row.
+    const match = await db.query('SELECT id, user_id FROM donations WHERE razorpay_order_id = ?', [orderId]);
+    const found = match.rows[0];
+    if (!found || (userId && found.user_id !== userId)) return { found: false };
 
     const client = await db.getClient();
+    let donation;
+    let createdCertId = null;
     try {
         await client.query('BEGIN');
 
-        // Update donation record
-        const updateResult = await client.query(
-            `UPDATE donations
-             SET razorpay_payment_id = ?, razorpay_signature = ?, status = 'completed', payment_method = 'razorpay'
-             WHERE razorpay_order_id = ? AND user_id = ?`,
-            [razorpayPaymentId, razorpaySignature, razorpayOrderId, userId]
+        const locked = await client.query(
+            `SELECT d.id, d.user_id, d.amount, d.status, d.referrer_id, d.points_awarded, d.request_80g, d.purpose,
+                    d.points_formula_version, d.num_trees, d.project_id,
+                    u.name AS donor_name, u.email AS donor_email, u.pan_number
+             FROM donations d JOIN users u ON u.id = d.user_id
+             WHERE d.id = ? FOR UPDATE`,
+            [found.id]
         );
-
-        if (updateResult.rowCount === 0) {
+        donation = locked.rows[0];
+        if (!donation) {
             await client.query('ROLLBACK');
-            throw { status: 404, message: 'Donation not found' };
+            return { found: false };
+        }
+        const summary = { found: true, donationId: donation.id, amount: parseFloat(donation.amount), donorName: donation.donor_name };
+
+        if (!['pending', 'failed'].includes(donation.status)) {
+            await client.query('COMMIT');
+            return { ...summary, changed: false, status: donation.status };
         }
 
-        const donationResult = await client.query(
-            'SELECT id, amount, referrer_id, request_80g, purpose, points_formula_version, num_trees, project_id FROM donations WHERE razorpay_order_id = ? AND user_id = ?',
-            [razorpayOrderId, userId]
+        await client.query(
+            `UPDATE donations
+             SET status = 'completed', razorpay_payment_id = ?, razorpay_signature = ?, payment_method = ?
+             WHERE id = ?`,
+            [paymentId, signature, method || 'razorpay', donation.id]
         );
-        const donation = donationResult.rows[0];
 
-        // Award referral points (skip for registration fees)
-        if (donation.referrer_id && donation.purpose !== 'registration_fee') {
+        if (donation.purpose === 'registration_fee') {
+            await client.query('UPDATE users SET registration_fee_paid = true WHERE id = ?', [donation.user_id]);
+        }
+
+        // Referral points (never for registration fees).
+        if (donation.referrer_id && !donation.points_awarded && donation.purpose !== 'registration_fee') {
             const pointsToAward = computePoints(donation.amount, donation.points_formula_version);
             await client.query(
                 'UPDATE users SET referral_points = referral_points + ? WHERE id = ?',
@@ -192,35 +209,17 @@ const verifyPayment = async (userId, userName, razorpayOrderId, razorpayPaymentI
             await client.query(
                 `INSERT INTO referral_points_history (user_id, donation_id, points_earned, donor_name)
                  VALUES (?, ?, ?, ?)`,
-                [donation.referrer_id, donation.id, pointsToAward, userName]
+                [donation.referrer_id, donation.id, pointsToAward, donation.donor_name]
             );
             await client.query('UPDATE donations SET points_awarded = true WHERE id = ?', [donation.id]);
         }
 
-        // Mark registration fee as paid
-        if (donation.purpose === 'registration_fee') {
-            await client.query('UPDATE users SET registration_fee_paid = true WHERE id = ?', [userId]);
-        }
-
-        // Auto-create 80G certificate request if requested (skip duplicates).
-        // Hard gate on PAN: a cert is legally invalid without a real PAN, so if
-        // the user has none on file we skip creation entirely and clear the
-        // request_80g flag — the donation still completes. The user can request
-        // the cert manually later via the dashboard once they've added a PAN.
-        let createdCertId = null;
+        // Auto-create the 80G certificate request if asked for. A certificate is legally
+        // invalid without a real PAN, so with none on file the request is dropped and the
+        // donation still completes; the donor can ask again once they've added a PAN.
         if (donation.request_80g) {
-            const userPan = await client.query(
-                'SELECT pan_number FROM users WHERE id = ?',
-                [userId]
-            );
-            const panNumber = userPan.rows[0]?.pan_number;
-            const panValid = panNumber && /^[A-Z]{5}[0-9]{4}[A-Z]$/i.test(panNumber);
-
-            if (!panValid) {
-                await client.query(
-                    'UPDATE donations SET request_80g = false WHERE id = ?',
-                    [donation.id]
-                );
+            if (!PAN_RE.test(donation.pan_number || '')) {
+                await client.query('UPDATE donations SET request_80g = false WHERE id = ?', [donation.id]);
             } else {
                 const existingCert = await client.query(
                     'SELECT id FROM certificate_requests WHERE donation_id = ?',
@@ -231,7 +230,7 @@ const verifyPayment = async (userId, userName, razorpayOrderId, razorpayPaymentI
                     await client.query(
                         `INSERT INTO certificate_requests (id, user_id, donation_id, pan_number, auto_generated)
                          VALUES (?, ?, ?, ?, true)`,
-                        [createdCertId, userId, donation.id, panNumber.toUpperCase()]
+                        [createdCertId, donation.user_id, donation.id, donation.pan_number.toUpperCase()]
                     );
                 } else {
                     createdCertId = existingCert.rows[0].id;
@@ -240,56 +239,115 @@ const verifyPayment = async (userId, userName, razorpayOrderId, razorpayPaymentI
         }
 
         await client.query('COMMIT');
-
-        // Trigger PDF generation post-commit (best-effort; failure must not affect donation status).
-        if (createdCertId) {
-            certificateService.generate(createdCertId, { auto: true, silent: true })
-                .catch(err => console.error('cert auto-gen failed:', err.message));
-        }
-
-        // Send confirmation email (non-blocking). Log success + failure so we
-        // can tell from the backend log whether SMTP actually accepted the message.
-        const userResult = await db.query('SELECT email FROM users WHERE id = ?', [userId]);
-        if (userResult.rows.length > 0) {
-            const recipient = userResult.rows[0].email;
-            const trees = Number(donation.num_trees) || 0;
-            console.log(`[donation email] attempting send to ${recipient} amount=${donation.amount} trees=${trees}`);
-            // For tree donations, build the Certificate of Tree Donation PDF and attach it.
-            buildDonationEmailOptions(donation, userName, new Date())
-                .then(opts => emailService.sendDonationConfirmationEmail(
-                    recipient, userName, parseFloat(donation.amount), razorpayPaymentId, new Date(), opts
-                ))
-                .then(info => console.log(`[donation email] sent to ${recipient}, messageId=${info?.messageId || '?'}`))
-                .catch(err => console.error(`[donation email] FAILED to ${recipient}:`, err.message, err.code || ''));
-        } else {
-            console.warn(`[donation email] no user row found for userId=${userId}, skipping`);
-        }
-
-        return {
-            donationId: donation.id,
-            amount: parseFloat(donation.amount)
-        };
     } catch (error) {
-        await client.query('ROLLBACK');
+        try { await client.query('ROLLBACK'); } catch (_) {}
         throw error;
     } finally {
         client.release();
     }
+
+    // ── After commit, best effort: nothing below may undo a recorded payment. ──
+    if (createdCertId) {
+        certificateService.generate(createdCertId, { auto: true, silent: true })
+            .catch(err => console.error('cert auto-gen failed:', err.message));
+    }
+    const when = paidAt || new Date();
+    buildDonationEmailOptions(donation, donation.donor_name, when)
+        .then(opts => emailService.sendDonationConfirmationEmail(
+            donation.donor_email, donation.donor_name, parseFloat(donation.amount), paymentId, when, opts
+        ))
+        .then(info => console.log(`[donation email] sent for donation ${donation.id}, messageId=${info?.messageId || '?'}`))
+        .catch(err => console.error(`[donation email] FAILED for donation ${donation.id}:`, err.message, err.code || ''));
+
+    return {
+        found: true, changed: true, status: 'completed',
+        donationId: donation.id, amount: parseFloat(donation.amount), donorName: donation.donor_name
+    };
 };
 
 /**
- * Discard a pending or failed donation row. Used when the user clicks Retry —
- * the old row is removed entirely so each donation series shows only its
- * latest attempt on the dashboard. Completed rows are protected (DELETE only
- * fires for status IN ('pending','failed')). Ownership is enforced by user_id.
+ * Browser-side confirmation for a signed-in donation: check Razorpay's signature, then record it.
+ */
+const verifyPayment = async (userId, userName, razorpayOrderId, razorpayPaymentId, razorpaySignature) => {
+    if (!razorpayOrderId || !razorpayPaymentId || !razorpaySignature) {
+        throw { status: 400, message: 'Missing payment verification data' };
+    }
+
+    const expectedSignature = crypto
+        .createHmac('sha256', process.env.RAZORPAY_KEY_SECRET)
+        .update(razorpayOrderId + '|' + razorpayPaymentId)
+        .digest('hex');
+    if (expectedSignature !== razorpaySignature) {
+        throw { status: 400, message: 'Payment verification failed' };
+    }
+
+    const result = await completeDonation({
+        orderId: razorpayOrderId, paymentId: razorpayPaymentId, signature: razorpaySignature, userId
+    });
+    if (!result.found) throw { status: 404, message: 'Donation not found' };
+    return { donationId: result.donationId, amount: result.amount };
+};
+
+/** Every payment attempt Razorpay has for an order, newest state. */
+const fetchOrderPayments = async (orderId) => {
+    const res = await razorpay.orders.fetchPayments(orderId);
+    return res?.items || [];
+};
+
+const paidAtOf = (payment) => (payment?.created_at ? new Date(payment.created_at * 1000) : null);
+
+/**
+ * Discard an unpaid donation row. Used when the donor clicks Retry, so each donation
+ * shows only its latest attempt on the dashboard. Ownership is enforced by user_id.
+ *
+ * Razorpay is asked first, because our row can be behind (the donor paid but the
+ * confirmation never reached us):
+ *   - already paid         → the row is completed instead, and alreadyPaid tells the
+ *                            dashboard not to open a second payment;
+ *   - attempt in progress,
+ *     or Razorpay is down  → the row is kept, so a late confirmation still has a home;
+ *   - nothing paid         → the row is deleted.
  */
 const cancelPending = async (userId, donationId) => {
+    const row = await db.query(
+        `SELECT razorpay_order_id FROM donations
+         WHERE id = ? AND user_id = ? AND status IN ('pending', 'failed')`,
+        [donationId, userId]
+    );
+    if (row.rows.length === 0) {
+        // The webhook may have completed it since the dashboard was loaded.
+        const done = await db.query(
+            `SELECT id FROM donations WHERE id = ? AND user_id = ? AND status = 'completed'`,
+            [donationId, userId]
+        );
+        return { donationId, deleted: false, alreadyPaid: done.rows.length > 0 };
+    }
+
+    const orderId = row.rows[0].razorpay_order_id;
+    if (orderId) {
+        let payments;
+        try {
+            payments = await fetchOrderPayments(orderId);
+        } catch (err) {
+            console.error('Retry: could not check the order with Razorpay, keeping the row:', orderId, err?.error?.description || err?.message);
+            return { donationId, deleted: false, alreadyPaid: false };
+        }
+        const paid = payments.find(p => p.status === 'captured');
+        if (paid) {
+            await completeDonation({ orderId, paymentId: paid.id, method: paid.method, paidAt: paidAtOf(paid) });
+            return { donationId, deleted: false, alreadyPaid: true };
+        }
+        if (payments.some(p => p.status !== 'failed')) {
+            return { donationId, deleted: false, alreadyPaid: false };
+        }
+    }
+
     const result = await db.query(
         `DELETE FROM donations
          WHERE id = ? AND user_id = ? AND status IN ('pending', 'failed')`,
         [donationId, userId]
     );
-    return { donationId, deleted: result.rowCount > 0 };
+    return { donationId, deleted: result.rowCount > 0, alreadyPaid: false };
 };
 
 // ─── Offline donations (cheque / cash / bank transfer / manual UPI) ──────────
@@ -846,8 +904,111 @@ const verifyGuestPayment = async (razorpayOrderId, razorpayPaymentId, razorpaySi
     return result;
 };
 
+// ─── Admin tools: "Check with Razorpay" and "Resend receipt" ─────────────────
+
+const RECONCILE_MAX_ROWS = 300;
+const RECONCILE_GUEST_DAYS = 30;
+
+/**
+ * Compare our records with Razorpay and correct the ones that were paid but never recorded.
+ *   1. Every pending/failed row (newest 300): if its order has a captured payment, complete it.
+ *   2. Captured payments of the last 30 days with no row at all: /donate gifts are
+ *      recorded; a signed-in donation with no row is only reported, for a person to look at.
+ * Donors whose payment is recorded here get their normal receipt email.
+ */
+const reconcileWithRazorpay = async () => {
+    const report = { checked: 0, corrected: [], recovered: [], unmatched: [], notFound: 0, errors: 0 };
+
+    const rows = (await db.query(
+        `SELECT razorpay_order_id FROM donations
+         WHERE status IN ('pending', 'failed') AND razorpay_order_id IS NOT NULL
+         ORDER BY created_at DESC LIMIT ${RECONCILE_MAX_ROWS}`
+    )).rows;
+
+    const checkRow = async ({ razorpay_order_id: orderId }) => {
+        report.checked++;
+        try {
+            const paid = (await fetchOrderPayments(orderId)).find(p => p.status === 'captured');
+            if (!paid) return;
+            const result = await completeDonation({ orderId, paymentId: paid.id, method: paid.method, paidAt: paidAtOf(paid) });
+            if (result.changed) {
+                report.corrected.push({ name: result.donorName, amount: result.amount, paymentId: paid.id, paidAt: paidAtOf(paid) });
+            }
+        } catch (err) {
+            // 400 = Razorpay has no such order under this key (e.g. made in test mode).
+            if (err?.statusCode === 400) { report.notFound++; return; }
+            report.errors++;
+            console.error('[reconcile] order', orderId, err?.error?.description || err?.message || err);
+        }
+    };
+    // A few at a time: quick enough for the admin, gentle on Razorpay's rate limit.
+    for (let i = 0; i < rows.length; i += 5) {
+        await Promise.all(rows.slice(i, i + 5).map(checkRow));
+    }
+
+    const from = Math.floor(Date.now() / 1000) - RECONCILE_GUEST_DAYS * 24 * 60 * 60;
+    try {
+        for (let skip = 0; ; skip += 100) {
+            const items = (await razorpay.payments.all({ from, count: 100, skip }))?.items || [];
+            for (const p of items) {
+                const isGuest = p.notes?.flow === 'guest';
+                if (p.status !== 'captured' || !p.order_id || !(isGuest || p.notes?.userId)) continue;
+                const known = await db.query('SELECT id FROM donations WHERE razorpay_order_id = ?', [p.order_id]);
+                if (known.rows.length > 0) continue;
+                const entry = { name: p.notes.guestName || p.notes.userName || '', amount: Number(p.amount) / 100, paymentId: p.id, paidAt: paidAtOf(p) };
+                if (!isGuest) { report.unmatched.push(entry); continue; }
+                try {
+                    const result = await finaliseGuestDonation(p.order_id, p.id);
+                    if (result && !result.alreadyRecorded) report.recovered.push(entry);
+                } catch (err) {
+                    report.errors++;
+                    console.error('[reconcile] guest payment', p.id, err?.message || err);
+                }
+            }
+            if (items.length < 100) break;
+        }
+    } catch (err) {
+        report.errors++;
+        console.error('[reconcile] could not list payments:', err?.error?.description || err?.message || err);
+    }
+    return report;
+};
+
+/** Send the normal donation receipt (with the tree certificate, if any) again. */
+const resendReceipt = async (donationId) => {
+    const res = await db.query(
+        `SELECT d.id, d.amount, d.status, d.purpose, d.num_trees, d.project_id, d.razorpay_payment_id, d.payment_method,
+                d.payment_reference, d.payment_received_at, d.created_at, d.guest_name, d.guest_email,
+                u.name, u.email
+         FROM donations d JOIN users u ON u.id = d.user_id WHERE d.id = ?`,
+        [donationId]
+    );
+    const d = res.rows[0];
+    if (!d) throw { status: 404, message: 'Donation not found' };
+    if (d.status !== 'completed') throw { status: 409, message: 'A receipt can only be sent for a completed donation' };
+
+    const isGuest = d.guest_name !== null;
+    const to = isGuest ? d.guest_email : d.email;
+    const name = isGuest ? d.guest_name : d.name;
+    if (!to || to.endsWith(`@${GUEST_EMAIL_DOMAIN}`)) {
+        throw { status: 400, message: 'This donor did not give an email address' };
+    }
+
+    const date = d.payment_received_at || d.created_at;
+    const reference = d.razorpay_payment_id || `${String(d.payment_method || '').toUpperCase()}/${d.payment_reference || ''}`;
+    const opts = await buildDonationEmailOptions(d, name, date);
+    try {
+        await emailService.sendDonationConfirmationEmail(to, name, parseFloat(d.amount), reference, date, opts);
+    } catch (err) {
+        console.error(`[resend receipt] FAILED for donation ${d.id}:`, err.message, err.code || '');
+        throw { status: 502, message: 'The email could not be sent. Please try again.' };
+    }
+    return { donationId: d.id, sentTo: to, certificateAttached: opts.attachments.length > 0 };
+};
+
 module.exports = {
-    createOrder, verifyPayment, cancelPending,
+    createOrder, verifyPayment, completeDonation, cancelPending,
+    reconcileWithRazorpay, resendReceipt,
     createGuestOrder, verifyGuestPayment, finaliseGuestDonation,
     recordOfflineDonation, reverseDonation,
     buildDonationEmailOptions, streamTreeCertificate,

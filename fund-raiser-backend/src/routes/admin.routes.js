@@ -38,6 +38,8 @@ router.get('/donations/export/columns', adminController.getDonationExportColumns
 router.get('/donations/export/custom', adminController.exportDonationsCustom);
 router.post('/donations/offline', adminController.recordOfflineDonation);
 router.post('/donations/:id/reverse', adminController.reverseDonation);
+router.post('/donations/reconcile', adminController.reconcileDonations);
+router.post('/donations/:id/resend-receipt', adminController.resendDonationReceipt);
 router.get('/donations/donor-lookup', adminController.lookupDonor);
 
 // User Analytics

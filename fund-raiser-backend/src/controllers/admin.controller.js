@@ -108,6 +108,28 @@ exports.reverseDonation = async (req, res, next) => {
     }
 };
 
+// Find donations that were paid on Razorpay but not recorded here, and record them.
+exports.reconcileDonations = async (req, res, next) => {
+    try {
+        const data = await donationService.reconcileWithRazorpay();
+        console.log(`[reconcile] run by admin ${req.admin.id}: checked=${data.checked} corrected=${data.corrected.length} recovered=${data.recovered.length} errors=${data.errors}`);
+        res.json({ success: true, data });
+    } catch (error) {
+        if (error.status) return res.status(error.status).json({ success: false, message: error.message });
+        next(error);
+    }
+};
+
+exports.resendDonationReceipt = async (req, res, next) => {
+    try {
+        const data = await donationService.resendReceipt(req.params.id);
+        res.json({ success: true, message: 'Receipt sent', data });
+    } catch (error) {
+        if (error.status) return res.status(error.status).json({ success: false, message: error.message });
+        next(error);
+    }
+};
+
 // Donor lookup for the offline-donation modal — searches by email OR phone.
 // Returns a compact donor summary (no password_hash), or null if not found.
 exports.lookupDonor = async (req, res, next) => {
